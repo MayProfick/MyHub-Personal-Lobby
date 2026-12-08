@@ -50,13 +50,11 @@
     /* Dynamic Background Layer */
     #bg-layer {
       position: fixed;
-      inset: -24px;
-      z-index: -2;
+      inset: 0;
+      z-index: -3;
       background-size: cover;
       background-position: center;
-      background-repeat: no-repeat;
-      filter: blur(var(--bg-blur));
-      transition: background 0.4s ease, filter 0.3s ease;
+      transition: background 0.35s ease;
     }
 
     /* Animated Orbs Overlay for Live Presets */
@@ -1040,7 +1038,7 @@
                 <span class="opacity-75" data-i18n="bgDimLabel">Затемнение фона</span>
                 <span id="set-dim-val" class="font-mono">25%</span>
               </div>
-              <input type="range" id="set-bg-dim" min="0" max="85" value="25" oninput="updateBgOverlay(this.value)" class="w-full" />
+              <input type="range" id="set-bg-dim" min="0" max="70" value="25" oninput="updateBgOverlay(this.value)" class="w-full" />
             </div>
             <div>
               <div class="flex justify-between text-xs mb-1">
@@ -1992,11 +1990,56 @@
     }
 
     function updateBgOverlay(val) {
-      appState.bgDim = Number(val);
+      appState.bgDim = Math.max(0, Math.min(70, Number(val)));
       const label = document.getElementById('set-dim-val');
       if (label) label.textContent = appState.bgDim + '%';
       document.documentElement.style.setProperty('--bg-overlay-opacity', (appState.bgDim / 100).toFixed(2));
       autoSave();
+    }
+
+    function updateBgBlur(val) {
+      appState.bgBlur = Number(val);
+      const label = document.getElementById('set-blur-val');
+      if (label) label.textContent = appState.bgBlur + 'px';
+      document.documentElement.style.setProperty('--bg-blur', appState.bgBlur + 'px');
+      autoSave();
+    }
+
+    function applyBackground() {
+      const bgLayer = document.getElementById('bg-layer');
+      const orbsLayer = document.getElementById('bg-animated-orbs');
+      if (!bgLayer) return;
+
+      const blurPx = Number(appState.bgBlur ?? 0);
+
+      if (appState.bgCustomUrl) {
+        bgLayer.style.cssText = `
+          position: fixed;
+          inset: -24px;
+          z-index: -3;
+          background-image: url("${appState.bgCustomUrl.replace(/"/g, '%22')}");
+          background-size: cover;
+          background-position: center;
+          background-repeat: no-repeat;
+          filter: ${blurPx > 0 ? `blur(${blurPx}px)` : 'none'};
+        `;
+        if (orbsLayer) orbsLayer.classList.remove('active');
+      } else {
+        const preset = BG_PRESETS.find(p => p.id === appState.bgPreset) || BG_PRESETS[0];
+        bgLayer.style.cssText = `
+          position: fixed;
+          inset: 0;
+          z-index: -3;
+          ${preset.css}
+          filter: ${blurPx > 0 ? `blur(${blurPx}px)` : 'none'};
+        `;
+        if (orbsLayer) orbsLayer.classList.toggle('active', !!preset.live);
+      }
+
+      const safeDim = Math.max(0, Math.min(70, Number(appState.bgDim ?? 25)));
+      appState.bgDim = safeDim;
+      document.documentElement.style.setProperty('--bg-overlay-opacity', (safeDim / 100).toFixed(2));
+      document.documentElement.style.setProperty('--bg-blur', blurPx + 'px');
     }
 
     function updateBgBlur(val) {
