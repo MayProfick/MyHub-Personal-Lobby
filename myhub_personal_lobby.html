@@ -1,0 +1,2799 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyHub — Personal Lobby</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%237c3aed'/%3E%3Cstop offset='100%25' stop-color='%234314b8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='256' height='256' rx='58' fill='url(%23g)'/%3E%3Cg fill='%23f5f3ff'%3E%3Crect x='54' y='44' width='66' height='66' rx='16'/%3E%3Crect x='136' y='44' width='66' height='66' rx='16'/%3E%3Crect x='54' y='126' width='66' height='66' rx='16'/%3E%3Crect x='136' y='126' width='66' height='66' rx='16'/%3E%3C/g%3E%3Cpath d='M36 142 C 26 184, 108 192, 186 136 C 232 103, 240 68, 206 60 C 230 74, 214 106, 172 132 C 102 174, 42 170, 36 142 Z' fill='%23ffffff' opacity='0.95'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --accent: #6366f1;
+      --accent-rgb: 99, 102, 241;
+      --accent-hover: #4f46e5;
+      --bg-overlay-opacity: 0.45;
+      --bg-blur: 8px;
+      --surface-bg: rgba(18, 20, 28, 0.72);
+      --surface-border: rgba(255, 255, 255, 0.12);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    body.theme-light {
+      --surface-bg: rgba(255, 255, 255, 0.78);
+      --surface-border: rgba(15, 23, 42, 0.12);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    code, textarea.code-editor {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text-main);
+      background-color: #090b10;
+      overflow-x: hidden;
+      transition: color 0.25s ease;
+    }
+
+    /* Dynamic Background Layer */
+    #bg-layer {
+      position: fixed;
+      inset: -24px;
+      z-index: -2;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: blur(var(--bg-blur));
+      transition: background 0.4s ease, filter 0.3s ease;
+    }
+
+    /* Animated Orbs Overlay for Live Presets */
+    #bg-animated-orbs {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    #bg-animated-orbs.active {
+      opacity: 1;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(90px);
+      opacity: 0.45;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+    .orb-1 {
+      width: 42vw;
+      height: 42vw;
+      top: -10%;
+      left: -5%;
+      background: var(--accent);
+    }
+    .orb-2 {
+      width: 36vw;
+      height: 36vw;
+      bottom: -10%;
+      right: -5%;
+      background: #ec4899;
+      animation-delay: -6s;
+      animation-duration: 22s;
+    }
+    .orb-3 {
+      width: 28vw;
+      height: 28vw;
+      top: 40%;
+      left: 45%;
+      background: #06b6d4;
+      animation-delay: -12s;
+      animation-duration: 26s;
+    }
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(6vw, -5vh) scale(1.12); }
+      100% { transform: translate(-5vw, 7vh) scale(0.95); }
+    }
+
+    #bg-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: rgba(5, 7, 12, var(--bg-overlay-opacity));
+      transition: background 0.3s ease;
+      pointer-events: none;
+    }
+
+    body.theme-light #bg-overlay {
+      background: rgba(241, 245, 249, var(--bg-overlay-opacity));
+    }
+
+    /* Glass Panels */
+    .glass-panel {
+      background: var(--surface-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--surface-border);
+      box-shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ========================================================= */
+    /* WINDOWS TASKBAR DOCK (RESIZABLE FROM 0 -> ICONS -> ANY)   */
+    /* ========================================================= */
+    :root {
+      --dock-size: 248px;
+    }
+
+    #lobby-dock {
+      position: fixed;
+      z-index: 40;
+      overflow: hidden;
+      transition: width 0.18s ease, height 0.18s ease, opacity 0.2s ease, transform 0.22s ease;
+    }
+    body.dock-resizing #lobby-dock,
+    body.dock-resizing #workspace-wrapper {
+      transition: none !important;
+      user-select: none;
+    }
+
+    /* Side Anchors */
+    body.nav-left #lobby-dock {
+      top: 0; bottom: 0; left: 0;
+      width: var(--dock-size);
+      border-radius: 0 18px 18px 0;
+      border-left: 0;
+      flex-direction: column;
+    }
+    body.nav-right #lobby-dock {
+      top: 0; bottom: 0; right: 0;
+      width: var(--dock-size);
+      border-radius: 18px 0 0 18px;
+      border-right: 0;
+      flex-direction: column;
+    }
+    body.nav-top #lobby-dock {
+      top: 0; left: 0; right: 0;
+      height: var(--dock-size);
+      border-radius: 0 0 18px 18px;
+      border-top: 0;
+      flex-direction: row;
+      align-items: center;
+    }
+    body.nav-bottom #lobby-dock {
+      bottom: 0; left: 0; right: 0;
+      height: var(--dock-size);
+      border-radius: 18px 18px 0 0;
+      border-bottom: 0;
+      flex-direction: row;
+      align-items: center;
+    }
+
+    /* State: Hidden (0px) */
+    body.dock-state-hidden #lobby-dock {
+      opacity: 0;
+      pointer-events: none;
+      padding: 0 !important;
+      border-width: 0 !important;
+      box-shadow: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+
+    /* State: Icons Only (Windows Taskbar Compact Mode) */
+    body.dock-state-icons .dock-label {
+      display: none !important;
+    }
+    body.dock-state-icons .dock-item {
+      justify-content: center;
+      padding-left: 0;
+      padding-right: 0;
+    }
+    body.dock-state-icons .dock-header-wrap {
+      justify-content: center;
+    }
+
+    /* Draggable Resize Handle on Taskbar Edge */
+    #dock-resizer {
+      position: absolute;
+      z-index: 50;
+      background: transparent;
+      transition: background 0.2s ease;
+    }
+    #dock-resizer:hover,
+    body.dock-resizing #dock-resizer {
+      background: rgba(var(--accent-rgb), 0.75);
+    }
+    body.nav-left #dock-resizer { top: 0; bottom: 0; right: 0; width: 6px; cursor: ew-resize; }
+    body.nav-right #dock-resizer { top: 0; bottom: 0; left: 0; width: 6px; cursor: ew-resize; }
+    body.nav-top #dock-resizer { left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
+    body.nav-bottom #dock-resizer { left: 0; right: 0; top: 0; height: 6px; cursor: ns-resize; }
+
+    /* Edge Drag Strip when Taskbar is Hidden (0px) */
+    #dock-peek-trigger {
+      position: fixed;
+      z-index: 45;
+      opacity: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    }
+    body.dock-state-hidden #dock-peek-trigger {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #dock-peek-trigger .edge-bar {
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 9999px;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.45);
+      transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    #dock-peek-trigger:hover .edge-bar,
+    body.dock-resizing #dock-peek-trigger .edge-bar {
+      background: var(--accent);
+      box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.85);
+    }
+
+    body.nav-left #dock-peek-trigger { left: 0; top: 50%; transform: translateY(-50%); width: 14px; height: 110px; cursor: ew-resize; }
+    body.nav-left #dock-peek-trigger .edge-bar { width: 4px; height: 68px; margin-left: 3px; }
+    body.nav-left #dock-peek-trigger:hover .edge-bar { transform: scaleX(1.35); }
+
+    body.nav-right #dock-peek-trigger { right: 0; top: 50%; transform: translateY(-50%); width: 14px; height: 110px; cursor: ew-resize; }
+    body.nav-right #dock-peek-trigger .edge-bar { width: 4px; height: 68px; margin-right: 3px; }
+    body.nav-right #dock-peek-trigger:hover .edge-bar { transform: scaleX(1.35); }
+
+    body.nav-top #dock-peek-trigger { top: 0; left: 50%; transform: translateX(-50%); height: 14px; width: 110px; cursor: ns-resize; }
+    body.nav-top #dock-peek-trigger .edge-bar { height: 4px; width: 68px; margin-top: 3px; }
+    body.nav-top #dock-peek-trigger:hover .edge-bar { transform: scaleY(1.35); }
+
+    body.nav-bottom #dock-peek-trigger { bottom: 0; left: 50%; transform: translateX(-50%); height: 14px; width: 110px; cursor: ns-resize; }
+    body.nav-bottom #dock-peek-trigger .edge-bar { height: 4px; width: 68px; margin-bottom: 3px; }
+    body.nav-bottom #dock-peek-trigger:hover .edge-bar { transform: scaleY(1.35); }
+
+    /* Main Workspace Padding synced with Taskbar Size */
+    #workspace-wrapper {
+      transition: padding 0.18s ease;
+      min-height: 100vh;
+    }
+    body.nav-left #workspace-wrapper { padding: 22px 22px 22px calc(var(--dock-size) + 22px); }
+    body.nav-right #workspace-wrapper { padding: 22px calc(var(--dock-size) + 22px) 22px 22px; }
+    body.nav-top #workspace-wrapper { padding: calc(var(--dock-size) + 22px) 22px 22px 22px; }
+    body.nav-bottom #workspace-wrapper { padding: 22px 22px calc(var(--dock-size) + 22px) 22px; }
+
+    /* Accent Utilities */
+    .accent-bg {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+    .accent-bg:hover {
+      filter: brightness(1.1);
+    }
+    .accent-text {
+      color: var(--accent);
+    }
+    .accent-border {
+      border-color: var(--accent) !important;
+    }
+    .accent-ring:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.35);
+      border-color: var(--accent);
+    }
+    .accent-glow {
+      box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.42);
+    }
+
+    /* Widget Grid */
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.25rem;
+      grid-auto-flow: dense;
+    }
+
+    @media (max-width: 1100px) {
+      .lobby-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .lobby-grid {
+        grid-template-columns: repeat(1, minmax(0, 1fr));
+      }
+    }
+
+    /* Free Canvas Mode (Without Grid) */
+    .lobby-grid.layout-free {
+      display: block;
+      position: relative;
+      width: 100%;
+      min-height: calc(100vh - 90px);
+    }
+
+    .edit-mode .lobby-grid.layout-free.snap-active {
+      background-image:
+        linear-gradient(to right, rgba(var(--accent-rgb), 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(var(--accent-rgb), 0.14) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border-radius: 20px;
+    }
+
+    .lobby-grid.layout-free .widget-card {
+      position: absolute;
+      margin: 0;
+      touch-action: none;
+    }
+
+    /* Resize Handle for Free Canvas Mode */
+    .free-resize-handle {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 18px;
+      height: 18px;
+      z-index: 25;
+      cursor: nwse-resize;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 3px;
+      opacity: 0.75;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .free-resize-handle:hover {
+      opacity: 1;
+      transform: scale(1.15);
+    }
+    .free-resize-handle::after {
+      content: '';
+      width: 9px;
+      height: 9px;
+      border-right: 2.5px solid var(--accent);
+      border-bottom: 2.5px solid var(--accent);
+      border-radius: 0 0 3px 0;
+    }
+
+    /* Widget Card */
+    .widget-card {
+      position: relative;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view-mode .widget-card.is-clickable:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(var(--accent-rgb), 0.5);
+    }
+
+    .edit-mode .widget-card {
+      outline: 2px dashed rgba(var(--accent-rgb), 0.55);
+      outline-offset: -2px;
+      cursor: grab;
+    }
+
+    .edit-mode .widget-card:active {
+      cursor: grabbing;
+    }
+
+    .edit-mode .widget-card.drag-over {
+      transform: scale(1.015);
+      outline: 2px solid var(--accent);
+      box-shadow: 0 0 28px rgba(var(--accent-rgb), 0.45);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(var(--accent-rgb), 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent);
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      accent-color: var(--accent);
+    }
+
+    /* Modal Backdrop Animation */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Pulse indicator for Edit Mode */
+    @keyframes softPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.5); }
+      50% { box-shadow: 0 0 0 8px rgba(var(--accent-rgb), 0); }
+    }
+    .edit-active-btn {
+      animation: softPulse 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="view-mode nav-left">
+
+  <!-- Background Layers -->
+  <div id="bg-layer"></div>
+  <div id="bg-animated-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div id="bg-overlay"></div>
+
+  <!-- Edge Drag Strip when Windows Taskbar is Hidden (0px) -->
+  <div id="dock-peek-trigger" title="Потяните за полоску (или кликните), чтобы вытянуть панель задач">
+    <div class="edge-bar"></div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- WINDOWS-STYLE RESIZABLE TASKBAR (0 -> ICONS -> ANY SIZE)  -->
+  <!-- ========================================================= -->
+  <aside id="lobby-dock" class="glass-panel p-2.5 flex justify-between select-none">
+    <!-- Draggable Edge Resizer -->
+    <div id="dock-resizer" title="Потяните, чтобы изменить размер (0 — скрыть, узко — только иконки, широко — полно)"></div>
+
+    <!-- Brand + Quick Size Cycle Button -->
+    <div id="dock-header" class="dock-header-wrap flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="brand-logo" onclick="cycleDockPresetSize()" class="w-9 h-9 rounded-xl flex items-center justify-center shadow-lg shrink-0 cursor-pointer hover:brightness-110 transition overflow-hidden" style="background: linear-gradient(135deg, #7c3aed 0%, #4314b8 100%);" title="Кликните для смены режима панели (Скрыть / Иконки / Полная)">
+          <svg class="w-full h-full" viewBox="0 0 256 256" fill="none">
+            <g fill="#f5f3ff">
+              <rect x="54" y="44" width="66" height="66" rx="16"></rect>
+              <rect x="136" y="44" width="66" height="66" rx="16"></rect>
+              <rect x="54" y="126" width="66" height="66" rx="16"></rect>
+              <rect x="136" y="126" width="66" height="66" rx="16"></rect>
+            </g>
+            <path d="M36 142 C 26 184, 108 192, 186 136 C 232 103, 240 68, 206 60 C 230 74, 214 106, 172 132 C 102 174, 42 170, 36 142 Z" fill="#ffffff" opacity="0.95"></path>
+          </svg>
+        </div>
+        <div class="dock-label min-w-0">
+          <h1 id="lobby-title-display" class="text-sm font-bold tracking-tight truncate">MyHub</h1>
+          <div class="flex items-center gap-1.5 text-[11px] opacity-70 truncate">
+            <span id="save-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <span id="save-status-text" class="truncate" data-i18n="savedAuto">Автосохранено</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cycle Size / Collapse Button -->
+      <button onclick="cycleDockPresetSize()" id="btn-collapse-dock" class="p-2 rounded-xl hover:bg-white/15 opacity-80 hover:opacity-100 transition shrink-0" title="Переключить режим: Иконки / Скрыть / Полный">
+        <svg id="collapse-icon" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Primary Taskbar Actions -->
+    <nav id="dock-nav-items" class="flex flex-col gap-1.5 my-auto py-2">
+      <!-- Edit Mode Toggle (Pencil) -->
+      <button id="btn-toggle-edit" onclick="toggleEditMode()" class="dock-item flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-semibold transition active:scale-95" title="Редактировать">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+        </svg>
+        <span id="edit-mode-label" class="dock-label truncate" data-i18n="editModeOff">Редактировать</span>
+      </button>
+
+      <!-- Add Widget Button -->
+      <button id="btn-add-widget" onclick="openWidgetModal()" class="dock-item flex items-center gap-3 px-3 py-2.5 rounded-xl accent-bg text-sm font-semibold shadow-md transition active:scale-95" title="Добавить виджет">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+        </svg>
+        <span class="dock-label truncate" data-i18n="addWidget">Добавить виджет</span>
+      </button>
+
+      <!-- Manual Save -->
+      <button id="btn-manual-save" onclick="manualSave()" class="dock-item flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/15 text-sm font-medium transition active:scale-95" title="Сохранить вручную">
+        <svg class="w-4 h-4 accent-text shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V7l-4-4z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 21v-8H7v8M7 3v5h8" />
+        </svg>
+        <span class="dock-label truncate" data-i18n="saveBtn">Сохранить</span>
+      </button>
+
+      <!-- Settings Button -->
+      <button onclick="openSettingsModal()" class="dock-item flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/15 text-sm font-medium transition active:scale-95" title="Настройки">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span class="dock-label truncate" data-i18n="settingsBtn">Настройки</span>
+      </button>
+    </nav>
+
+    <!-- Bottom Taskbar Side & Preset Size Controls -->
+    <div id="dock-footer" class="pt-2 border-t border-white/10 flex flex-col gap-1.5">
+      <!-- Taskbar Side Switcher (Left / Top / Bottom / Right) -->
+      <div class="dock-label flex items-center justify-between px-2 py-1 rounded-xl bg-black/25 text-[11px]">
+        <span class="opacity-70" data-i18n="dockSideShort">Край:</span>
+        <div class="flex items-center gap-0.5">
+          <button onclick="setNavPosition('left')" id="quick-pos-left" class="px-1.5 py-0.5 rounded-md font-semibold transition" title="Слева">◧</button>
+          <button onclick="setNavPosition('top')" id="quick-pos-top" class="px-1.5 py-0.5 rounded-md font-semibold transition" title="Сверху">⬒</button>
+          <button onclick="setNavPosition('bottom')" id="quick-pos-bottom" class="px-1.5 py-0.5 rounded-md font-semibold transition" title="Снизу">⬓</button>
+          <button onclick="setNavPosition('right')" id="quick-pos-right" class="px-1.5 py-0.5 rounded-md font-semibold transition" title="Справа">◨</button>
+        </div>
+      </div>
+
+      <!-- Quick Size Mode Buttons (0px / Icons / Full) -->
+      <div class="dock-label grid grid-cols-3 gap-1 bg-black/25 p-1 rounded-xl text-[10px] font-semibold">
+        <button onclick="setDockSize(0)" class="py-1 rounded-lg hover:bg-white/15 transition opacity-80 hover:opacity-100" title="Скрыть панель (0px)">0px</button>
+        <button onclick="setDockSize(64)" class="py-1 rounded-lg hover:bg-white/15 transition opacity-80 hover:opacity-100" title="Только логотипы">Иконки</button>
+        <button onclick="setDockSize(248)" class="py-1 rounded-lg hover:bg-white/15 transition opacity-80 hover:opacity-100" title="Полная панель">Полная</button>
+      </div>
+
+      <div class="flex items-center gap-1">
+        <button onclick="exportConfig()" class="dock-item flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl hover:bg-white/15 text-xs font-medium opacity-80 hover:opacity-100 transition" title="Экспорт JSON">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span class="dock-label">JSON</span>
+        </button>
+        <label class="dock-item flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl hover:bg-white/15 text-xs font-medium opacity-80 hover:opacity-100 transition cursor-pointer" title="Импорт JSON">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span class="dock-label" data-i18n="importShort">Импорт</span>
+          <input type="file" accept=".json" onchange="importConfig(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Lobby Content Wrapper -->
+  <div id="workspace-wrapper">
+    <!-- Edit Mode Banner -->
+    <div id="edit-banner" class="hidden w-full mb-5 px-4 py-2.5 rounded-2xl glass-panel accent-border border flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full accent-bg inline-block animate-ping"></span>
+        <span class="font-semibold accent-text" data-i18n="editBannerTitle">Режим редактирования активен:</span>
+        <span class="opacity-80" data-i18n="editBannerHint">Перетаскивайте карточки, меняйте их стиль, размер или добавляйте новые.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Layout Mode Switcher: Grid vs Free -->
+        <div class="flex items-center gap-1 bg-black/35 p-1 rounded-xl border border-white/15">
+          <button type="button" id="banner-layout-grid" onclick="setLayoutMode('grid')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition" data-i18n="layoutGrid">⊞ По сетке</button>
+          <button type="button" id="banner-layout-free" onclick="setLayoutMode('free')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition" data-i18n="layoutFree">✥ Свободно</button>
+        </div>
+        <!-- Snap Toggle (visible in Free mode) -->
+        <button type="button" id="banner-snap-btn" onclick="toggleFreeSnap()" class="hidden px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition" title="Привязка к шагу 20px">
+          🧲 <span id="banner-snap-label">Шаг 20px: ВКЛ</span>
+        </button>
+        <button onclick="openWidgetModal()" class="px-3 py-1 rounded-lg accent-bg font-medium text-xs transition">+ <span data-i18n="newWidgetShort">Новый виджет</span></button>
+        <button onclick="toggleEditMode()" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-medium text-xs transition" data-i18n="doneEditing">Готово</button>
+      </div>
+    </div>
+
+    <main id="lobby-main-container" class="w-full pb-24">
+      <div id="widgets-grid" class="lobby-grid"></div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden glass-panel rounded-3xl p-12 text-center max-w-lg mx-auto mt-10">
+        <div class="w-16 h-16 rounded-2xl accent-bg/20 accent-text flex items-center justify-center mx-auto mb-4">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold mb-2" data-i18n="emptyTitle">Ваше лобби пока пусто</h2>
+        <p class="text-sm opacity-75 mb-6" data-i18n="emptyDesc">Нажмите кнопку ниже, чтобы добавить ссылки, заметки, картинки или HTML-виджеты.</p>
+        <button onclick="openWidgetModal()" class="px-5 py-2.5 rounded-xl accent-bg font-semibold text-sm shadow-lg transition">
+          + <span data-i18n="addFirstWidget">Создать первый виджет</span>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Floating Quick Pencil Button on Bottom-Right (or Left if dock is on Right) -->
+  <button onclick="toggleEditMode()" id="fab-pencil" class="fixed bottom-6 right-6 z-30 p-3.5 rounded-2xl accent-bg shadow-2xl flex items-center justify-center transition transform hover:scale-105 active:scale-95" title="Переключить режим редактирования">
+    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+    </svg>
+  </button>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center"></div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: WIDGET EDITOR / CREATOR (Log.Planner Style)      -->
+  <!-- ========================================================= -->
+  <div id="widget-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-panel modal-animate w-full max-w-2xl rounded-3xl p-5 sm:p-7 my-auto border border-white/15 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-white/10">
+        <h2 id="widget-modal-title" class="text-lg sm:text-xl font-bold" data-i18n="createWidgetTitle">Настройка виджета</h2>
+        <button onclick="closeWidgetModal()" class="p-2 rounded-xl hover:bg-white/10 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="widget-form" onsubmit="saveWidgetFromModal(event)" class="mt-5 space-y-5 max-h-[75vh] overflow-y-auto pr-1">
+        <input type="hidden" id="w-id" />
+
+        <!-- Quick Basic Widget Templates Bar -->
+        <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider accent-text" data-i18n="basicWidgetsHeader">⚡ Готовые базовые виджеты (в 1 клик)</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applyBasicWidgetTemplate('clock')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium transition">🕒 Время и дата</button>
+            <button type="button" onclick="applyBasicWidgetTemplate('search')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium transition">🔍 Поиск Google</button>
+            <button type="button" onclick="applyBasicWidgetTemplate('pomodoro')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium transition">⏱️ Таймер</button>
+            <button type="button" onclick="applyBasicWidgetTemplate('notes')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium transition">📋 Блокнот</button>
+            <button type="button" onclick="applyBasicWidgetTemplate('calendar')" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium transition">📅 Календарь</button>
+          </div>
+        </div>
+
+        <!-- Widget Type Selector -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-2" data-i18n="widgetTypeLabel">Тип виджета</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" data-wtype="link" onclick="selectWidgetType('link')" class="wtype-btn flex flex-col items-center gap-1.5 p-3 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 transition text-xs font-semibold">
+              <span class="text-lg">🔗</span>
+              <span data-i18n="typeLink">Ссылка</span>
+            </button>
+            <button type="button" data-wtype="text" onclick="selectWidgetType('text')" class="wtype-btn flex flex-col items-center gap-1.5 p-3 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 transition text-xs font-semibold">
+              <span class="text-lg">📝</span>
+              <span data-i18n="typeText">Текст</span>
+            </button>
+            <button type="button" data-wtype="image" onclick="selectWidgetType('image')" class="wtype-btn flex flex-col items-center gap-1.5 p-3 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 transition text-xs font-semibold">
+              <span class="text-lg">🖼️</span>
+              <span data-i18n="typeImage">Картинка</span>
+            </button>
+            <button type="button" data-wtype="html" onclick="selectWidgetType('html')" class="wtype-btn flex flex-col items-center gap-1.5 p-3 rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 transition text-xs font-semibold">
+              <span class="text-lg">💻</span>
+              <span data-i18n="typeHtml">HTML Код</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Common Title + Universal Widget Logo Picker (Favicon / Emoji / Image File) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldTitle">Заголовок (необязательно)</label>
+            <input type="text" id="w-title" class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15 text-sm accent-ring" placeholder="Например: YouTube, Заметки, Часы..." />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldLogoHeader">Логотип / Иконка</label>
+            <div class="flex items-center gap-2">
+              <div id="w-logo-preview" class="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-xl shrink-0 overflow-hidden">🔗</div>
+              <input type="text" id="w-icon" oninput="updateLogoPreview(this.value)" class="w-full px-3 py-2.5 rounded-xl bg-black/25 border border-white/15 text-xs accent-ring" placeholder="🚀 или URL" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Logo Quick Sources Bar (Site Favicon / Emoji Picker / Any Image Upload .ico/.png/.svg) -->
+        <div class="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold opacity-80" data-i18n="logoSourceLabel">Источник логотипа:</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="fetchSiteFavicon()" class="px-2.5 py-1 rounded-lg accent-bg text-[11px] font-semibold transition" title="Взять иконку прямо с сайта по URL">
+                🌐 <span data-i18n="btnSiteFavicon">Лого с сайта</span>
+              </button>
+              <label class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold cursor-pointer transition" title="Загрузить .ico, .png, .svg, .jpg, .webp">
+                📁 <span data-i18n="btnUploadLogo">Файл (.ico/.png/...)</span>
+                <input type="file" accept="image/*,.ico" onchange="handleWidgetLogoUpload(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="clearWidgetLogo()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] opacity-75 hover:opacity-100 transition" title="Убрать лого">✕</button>
+            </div>
+          </div>
+          <!-- Quick Emoji Palette -->
+          <div class="flex flex-wrap items-center gap-1 pt-1">
+            <span class="text-[10px] opacity-60 mr-1">Эмодзи:</span>
+            <button type="button" onclick="pickEmojiLogo('🚀')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">🚀</button>
+            <button type="button" onclick="pickEmojiLogo('🌐')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">🌐</button>
+            <button type="button" onclick="pickEmojiLogo('▶️')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">▶️</button>
+            <button type="button" onclick="pickEmojiLogo('🎵')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">🎵</button>
+            <button type="button" onclick="pickEmojiLogo('💬')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">💬</button>
+            <button type="button" onclick="pickEmojiLogo('📁')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">📁</button>
+            <button type="button" onclick="pickEmojiLogo('⚡')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">⚡</button>
+            <button type="button" onclick="pickEmojiLogo('🎮')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">🎮</button>
+            <button type="button" onclick="pickEmojiLogo('📚')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">📚</button>
+            <button type="button" onclick="pickEmojiLogo('🛠️')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">🛠️</button>
+            <button type="button" onclick="pickEmojiLogo('⭐')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">⭐</button>
+            <button type="button" onclick="pickEmojiLogo('🔥')" class="w-7 h-7 rounded-lg hover:bg-white/15 text-sm">🔥</button>
+          </div>
+        </div>
+
+        <!-- TYPE: LINK FIELDS -->
+        <div id="fields-link" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldUrl">URL Ссылки *</label>
+            <input type="text" id="w-url" onblur="autoFillFaviconIfEmpty()" class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15 text-sm accent-ring" placeholder="https://example.com" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldSubtitle">Описание / Подзаголовок</label>
+            <input type="text" id="w-subtitle" class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15 text-sm accent-ring" placeholder="Краткая подпись под ссылкой" />
+          </div>
+        </div>
+
+        <!-- TYPE: TEXT FIELDS -->
+        <div id="fields-text" class="hidden space-y-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldTextBody">Текст заметки</label>
+            <textarea id="w-text" rows="4" class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15 text-sm accent-ring" placeholder="Введите ваш текст, список задач или цитату..."></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldTextSize">Размер шрифта</label>
+              <select id="w-text-size" class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-sm accent-ring">
+                <option value="text-sm">Мелкий (S)</option>
+                <option value="text-base" selected>Обычный (M)</option>
+                <option value="text-lg">Крупный (L)</option>
+                <option value="text-2xl font-bold">Заголовок (XL)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldTextAlign">Выравнивание</label>
+              <select id="w-text-align" class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-sm accent-ring">
+                <option value="text-left">Слева</option>
+                <option value="text-center">По центру</option>
+                <option value="text-right">Справа</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- TYPE: IMAGE FIELDS -->
+        <div id="fields-image" class="hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldImgUrl">Ссылка на картинку (URL)</label>
+              <input type="text" id="w-img-url" class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15 text-sm accent-ring" placeholder="https://..." />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldImgUpload">Или загрузить с устройства</label>
+              <input type="file" id="w-img-file" accept="image/*" onchange="handleWidgetImageUpload(event)" class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-white/15 file:text-white hover:file:bg-white/25 cursor-pointer" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldImgFit">Заполнение (Object Fit)</label>
+              <select id="w-img-fit" class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-sm accent-ring">
+                <option value="object-cover">Заполнить карточку (Cover)</option>
+                <option value="object-contain">Вписать целиком (Contain)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="fieldImgLink">Ссылка при клике (необязательно)</label>
+              <input type="text" id="w-img-link" class="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/15 text-sm accent-ring" placeholder="https://..." />
+            </div>
+          </div>
+        </div>
+
+        <!-- TYPE: HTML CODE FIELDS -->
+        <div id="fields-html" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold uppercase tracking-wider opacity-75" data-i18n="fieldHtmlCode">HTML / CSS / JS код виджета</label>
+            <button type="button" onclick="insertSampleHtml()" class="text-xs accent-text hover:underline font-medium" data-i18n="insertHtmlExample">Вставить пример (часы)</button>
+          </div>
+          <textarea id="w-html" rows="6" class="code-editor w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-xs text-emerald-300 accent-ring" placeholder="<div style='color:white; text-align:center;'>Привет, мир!</div>"></textarea>
+        </div>
+
+        <!-- LOG.PLANNER STYLE: CARD APPEARANCE & SIZE -->
+        <div class="pt-4 border-t border-white/10 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider accent-text" data-i18n="appearanceHeader">🎨 Стиль и размер карточки (Log.Planner)</span>
+            <button type="button" onclick="resetWidgetStyleDefaults()" class="text-xs opacity-70 hover:opacity-100 underline" data-i18n="resetCardStyle">Сбросить стиль</button>
+          </div>
+
+          <!-- Colors Row -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+              <label class="block text-[11px] opacity-75 mb-1" data-i18n="cardBgColor">Фон карточки</label>
+              <div class="flex items-center gap-2">
+                <input type="color" id="w-bg-color" value="#141824" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-0" />
+                <span id="w-bg-color-hex" class="text-xs font-mono opacity-80">#141824</span>
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+              <label class="block text-[11px] opacity-75 mb-1" data-i18n="cardTextColor">Цвет текста</label>
+              <div class="flex items-center gap-2">
+                <input type="color" id="w-text-color" value="#f8fafc" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-0" />
+                <span id="w-text-color-hex" class="text-xs font-mono opacity-80">#f8fafc</span>
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+              <label class="block text-[11px] opacity-75 mb-1" data-i18n="cardBorderColor">Цвет рамки</label>
+              <div class="flex items-center gap-2">
+                <input type="color" id="w-border-color" value="#ffffff" class="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-0" />
+                <label class="flex items-center gap-1 text-[11px] cursor-pointer">
+                  <input type="checkbox" id="w-use-accent-border" class="rounded" />
+                  <span data-i18n="useAccent">Акцент</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-white/5 border border-white/10">
+              <label class="block text-[11px] opacity-75 mb-1"><span data-i18n="cardOpacity">Непрозрачность</span>: <span id="w-opacity-val">75%</span></label>
+              <input type="range" id="w-bg-opacity" min="10" max="100" value="75" oninput="document.getElementById('w-opacity-val').textContent = this.value + '%'" class="w-full mt-1.5" />
+            </div>
+          </div>
+
+          <!-- Size & Shape Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold opacity-75 mb-1" data-i18n="colSpanLabel">Ширина (колонки)</label>
+              <select id="w-col-span" class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-sm accent-ring">
+                <option value="1">1 колонка (Компакт)</option>
+                <option value="2">2 колонки (Широкий)</option>
+                <option value="3">3 колонки (Большой)</option>
+                <option value="4">4 колонки (На всю ширину)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold opacity-75 mb-1" data-i18n="minHeightLabel">Высота виджета</label>
+              <select id="w-min-height" class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-sm accent-ring">
+                <option value="130">Компактная (130px)</option>
+                <option value="190" selected>Стандартная (190px)</option>
+                <option value="280">Высокая (280px)</option>
+                <option value="400">Очень высокая (400px)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold opacity-75 mb-1" data-i18n="borderRadiusLabel">Скругление углов</label>
+              <select id="w-radius" class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-sm accent-ring">
+                <option value="12px">Лёгкое (12px)</option>
+                <option value="20px" selected>Плавное (20px)</option>
+                <option value="28px">Сильное (28px)</option>
+                <option value="4px">Строгое (4px)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Footer Actions -->
+        <div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+          <button type="button" onclick="closeWidgetModal()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-medium transition" data-i18n="cancelBtn">Отмена</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl accent-bg text-sm font-semibold shadow-lg transition active:scale-95" data-i18n="saveWidgetBtn">Сохранить виджет</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: GLOBAL SETTINGS (Accent Color, Lang, BG, Backup) -->
+  <!-- ========================================================= -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-panel modal-animate w-full max-w-2xl rounded-3xl p-5 sm:p-7 my-auto border border-white/15 shadow-2xl">
+      <div class="flex items-center justify-between pb-4 border-b border-white/10">
+        <h2 class="text-lg sm:text-xl font-bold flex items-center gap-2">
+          <span>⚙️</span>
+          <span data-i18n="settingsTitle">Настройки лобби</span>
+        </h2>
+        <button onclick="closeSettingsModal()" class="p-2 rounded-xl hover:bg-white/10 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-5 space-y-6 max-h-[75vh] overflow-y-auto pr-1">
+        <!-- 1. Lobby Name & Language -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="lobbyNameLabel">Название лобби</label>
+            <input type="text" id="set-lobby-title" oninput="updateLobbyTitle(this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/15 text-sm accent-ring" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5" data-i18n="languageLabel">Основной язык</label>
+            <select id="set-language" onchange="changeLanguage(this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-black/35 border border-white/15 text-sm accent-ring">
+              <option value="ru">🇷🇺 Русский</option>
+              <option value="uk">🇺🇦 Українська</option>
+              <option value="en">🇬🇧 English</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 2. Primary Accent Color & Base Theme -->
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold" data-i18n="accentColorTitle">Основной цвет сайта</h3>
+              <p class="text-xs opacity-70" data-i18n="accentColorDesc">Окрашивает кнопки, акценты, рамки и элементы интерфейса</p>
+            </div>
+            <div class="flex items-center gap-2 bg-black/30 p-1 rounded-xl border border-white/10">
+              <button type="button" id="btn-base-dark" onclick="setBaseTheme('dark')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition" data-i18n="darkBase">Тёмная база</button>
+              <button type="button" id="btn-base-light" onclick="setBaseTheme('light')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition" data-i18n="lightBase">Светлая база</button>
+            </div>
+          </div>
+
+          <!-- Accent Color Swatches & Custom Picker -->
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <div id="accent-swatches" class="flex flex-wrap items-center gap-2"></div>
+            <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-medium cursor-pointer transition">
+              <input type="color" id="set-accent-picker" oninput="setAccentColor(this.value)" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+              <span data-i18n="customColor">Свой цвет</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 2.5 Menu / Windows Taskbar Position & Size (0 -> Icons -> Any) -->
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold" data-i18n="layoutModeTitle">Режим перемещения виджетов</h3>
+              <p class="text-xs opacity-70" data-i18n="layoutModeDesc">Авто-сетка по колонкам или свободное перетаскивание в любое место</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10">
+              <button type="button" id="set-layout-grid" onclick="setLayoutMode('grid')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition" data-i18n="layoutGrid">⊞ По сетке</button>
+              <button type="button" id="set-layout-free" onclick="setLayoutMode('free')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition" data-i18n="layoutFree">✥ Свободно</button>
+            </div>
+          </div>
+          <div id="set-free-options" class="hidden pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="set-free-snap" onchange="setFreeSnap(this.checked)" class="rounded" checked />
+              <span data-i18n="snapGridLabel">Магнитная привязка (шаг 20px)</span>
+            </label>
+            <button type="button" onclick="autoArrangeFreeWidgets()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 font-medium transition" data-i18n="autoArrangeBtn">Упорядочить карточки</button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold" data-i18n="dockPositionTitle">Панель задач (как в Windows)</h3>
+              <p class="text-xs opacity-70" data-i18n="dockPositionDesc">Тяните за край панели или выберите край и режим (0px / Иконки / Полная)</p>
+            </div>
+            <div class="grid grid-cols-4 gap-1 bg-black/30 p-1 rounded-xl border border-white/10">
+              <button type="button" id="btn-pos-left" onclick="setNavPosition('left')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                <span>◧</span> <span data-i18n="posLeft">Слева</span>
+              </button>
+              <button type="button" id="btn-pos-top" onclick="setNavPosition('top')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                <span>⬒</span> <span data-i18n="posTop">Сверху</span>
+              </button>
+              <button type="button" id="btn-pos-bottom" onclick="setNavPosition('bottom')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                <span>⬓</span> <span data-i18n="posBottom">Снизу</span>
+              </button>
+              <button type="button" id="btn-pos-right" onclick="setNavPosition('right')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1">
+                <span>◨</span> <span data-i18n="posRight">Справа</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Size Slider & Quick Modes -->
+          <div class="pt-1 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="opacity-75" data-i18n="dockSizeLabel">Размер панели задач:</span>
+              <span id="set-dock-size-val" class="font-mono font-bold accent-text">248px</span>
+            </div>
+            <input type="range" id="set-dock-size" min="0" max="420" value="248" oninput="setDockSize(Number(this.value))" class="w-full" />
+            <div class="flex gap-2">
+              <button type="button" onclick="setDockSize(0)" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">Скрыть (0px)</button>
+              <button type="button" onclick="setDockSize(64)" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">Только логотипы (64px)</button>
+              <button type="button" onclick="setDockSize(248)" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium transition">Стандарт (248px)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Background Customization (Log.Planner Presets & Custom Image) -->
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold" data-i18n="bgSectionTitle">Фон лобби (Стили Log.Planner)</h3>
+              <p class="text-xs opacity-70" data-i18n="bgSectionDesc">Сетки, точечные матрицы, градиенты или своё изображение</p>
+            </div>
+            <!-- Category Filter Pills -->
+            <div class="flex items-center gap-1 bg-black/30 p-1 rounded-xl border border-white/10 text-[11px]">
+              <button type="button" onclick="filterBgCategory('all')" id="bg-cat-all" class="px-2.5 py-1 rounded-lg font-semibold accent-bg transition" data-i18n="catAll">Все</button>
+              <button type="button" onclick="filterBgCategory('grid')" id="bg-cat-grid" class="px-2.5 py-1 rounded-lg font-semibold opacity-75 hover:opacity-100 transition" data-i18n="catGrid">Сетки</button>
+              <button type="button" onclick="filterBgCategory('mesh')" id="bg-cat-mesh" class="px-2.5 py-1 rounded-lg font-semibold opacity-75 hover:opacity-100 transition" data-i18n="catMesh">Градиенты</button>
+              <button type="button" onclick="filterBgCategory('live')" id="bg-cat-live" class="px-2.5 py-1 rounded-lg font-semibold opacity-75 hover:opacity-100 transition" data-i18n="catLive">Живые</button>
+            </div>
+          </div>
+
+          <!-- Presets Grid -->
+          <div id="bg-presets-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+          <!-- Custom Background Image URL & Upload -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <div>
+              <label class="block text-xs opacity-75 mb-1" data-i18n="bgCustomUrl">URL своей картинки</label>
+              <div class="flex gap-2">
+                <input type="text" id="set-bg-url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-black/25 border border-white/15 text-xs accent-ring" />
+                <button type="button" onclick="applyCustomBgUrl()" class="px-3 py-2 rounded-xl accent-bg text-xs font-semibold shrink-0">OK</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs opacity-75 mb-1" data-i18n="bgUploadFile">Загрузить файл</label>
+              <input type="file" accept="image/*" onchange="handleBgFileUpload(event)" class="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-white/15 file:text-white hover:file:bg-white/25 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Dim & Blur Sliders -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="opacity-75" data-i18n="bgDimLabel">Затемнение фона</span>
+                <span id="set-dim-val" class="font-mono">25%</span>
+              </div>
+              <input type="range" id="set-bg-dim" min="0" max="85" value="25" oninput="updateBgOverlay(this.value)" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="opacity-75" data-i18n="bgBlurLabel">Размытие фона</span>
+                <span id="set-blur-val" class="font-mono">0px</span>
+              </div>
+              <input type="range" id="set-bg-blur" min="0" max="30" value="0" oninput="updateBgBlur(this.value)" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Save, Backup & Reset -->
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+          <h3 class="text-sm font-bold" data-i18n="backupTitle">Сохранение и резервная копия</h3>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="manualSave()" class="px-4 py-2 rounded-xl accent-bg text-xs font-semibold transition">
+              💾 <span data-i18n="saveNowBtn">Сохранить сейчас</span>
+            </button>
+            <button type="button" onclick="exportConfig()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold transition">
+              📤 <span data-i18n="exportJson">Экспорт JSON</span>
+            </button>
+            <label class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold transition cursor-pointer">
+              📥 <span data-i18n="importJson">Импорт JSON</span>
+              <input type="file" accept=".json" onchange="importConfig(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="resetToFactory()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-semibold transition ml-auto">
+              🗑️ <span data-i18n="resetAllBtn">Сбросить лобби</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-white/10 flex justify-end">
+        <button type="button" onclick="closeSettingsModal()" class="px-6 py-2.5 rounded-xl accent-bg text-sm font-semibold shadow-lg transition" data-i18n="closeBtn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. LOCALIZATION (RU / UK / EN) & PRESETS
+    // =========================================================================
+    const STORAGE_KEY = 'lobby_space_config_v3';
+
+    const I18N = {
+      ru: {
+        savedAuto: 'Автосохранено',
+        saving: 'Сохранение...',
+        savedManual: 'Сохранено вручную!',
+        editModeOff: 'Редактировать',
+        editModeOn: 'Выйти из правки',
+        addWidget: 'Добавить виджет',
+        saveBtn: 'Сохранить',
+        settingsBtn: 'Настройки',
+        dockSideShort: 'Край:',
+        importShort: 'Импорт',
+        editBannerTitle: 'Режим редактирования активен:',
+        editBannerHint: 'Перетаскивайте карточки, меняйте их стиль, размер или добавляйте новые.',
+        layoutGrid: '⊞ По сетке',
+        layoutFree: '✥ Свободно',
+        newWidgetShort: 'Новый виджет',
+        doneEditing: 'Готово',
+        emptyTitle: 'Ваше лобби пока пусто',
+        emptyDesc: 'Нажмите кнопку ниже, чтобы добавить ссылки, заметки, картинки или HTML-виджеты.',
+        addFirstWidget: 'Создать первый виджет',
+        createWidgetTitle: 'Создание виджета',
+        editWidgetTitle: 'Редактирование виджета',
+        basicWidgetsHeader: '⚡ Готовые базовые виджеты (в 1 клик)',
+        widgetTypeLabel: 'Тип виджета',
+        typeLink: 'Ссылка',
+        typeText: 'Текст',
+        typeImage: 'Картинка',
+        typeHtml: 'HTML Код',
+        fieldTitle: 'Заголовок (необязательно)',
+        fieldLogoHeader: 'Логотип / Иконка',
+        logoSourceLabel: 'Источник логотипа:',
+        btnSiteFavicon: 'Лого с сайта',
+        btnUploadLogo: 'Файл (.ico/.png/...)',
+        fieldUrl: 'URL Ссылки *',
+        fieldSubtitle: 'Описание / Подзаголовок',
+        fieldTextBody: 'Текст заметки',
+        fieldTextSize: 'Размер шрифта',
+        fieldTextAlign: 'Выравнивание',
+        fieldImgUrl: 'Ссылка на картинку (URL)',
+        fieldImgUpload: 'Или загрузить с устройства',
+        fieldImgFit: 'Заполнение (Object Fit)',
+        fieldImgLink: 'Ссылка при клике (необязательно)',
+        fieldHtmlCode: 'HTML / CSS / JS код виджета',
+        insertHtmlExample: 'Вставить пример (часы)',
+        appearanceHeader: '🎨 Стиль и размер карточки (Log.Planner)',
+        resetCardStyle: 'Сбросить стиль',
+        cardBgColor: 'Фон карточки',
+        cardTextColor: 'Цвет текста',
+        cardBorderColor: 'Цвет рамки',
+        useAccent: 'Акцент',
+        cardOpacity: 'Непрозрачность',
+        colSpanLabel: 'Ширина (колонки)',
+        minHeightLabel: 'Высота виджета',
+        borderRadiusLabel: 'Скругление углов',
+        cancelBtn: 'Отмена',
+        saveWidgetBtn: 'Сохранить виджет',
+        settingsTitle: 'Настройки лобби',
+        lobbyNameLabel: 'Название лобби',
+        languageLabel: 'Основной язык',
+        accentColorTitle: 'Основной цвет сайта',
+        accentColorDesc: 'Окрашивает кнопки, акценты, рамки и элементы интерфейса',
+        darkBase: 'Тёмная база',
+        lightBase: 'Светлая база',
+        customColor: 'Свой цвет',
+        layoutModeTitle: 'Режим перемещения виджетов',
+        layoutModeDesc: 'Авто-сетка по колонкам или свободное перетаскивание в любое место',
+        snapGridLabel: 'Магнитная привязка (шаг 20px)',
+        autoArrangeBtn: 'Упорядочить карточки',
+        dockPositionTitle: 'Панель задач (как в Windows)',
+        dockPositionDesc: 'Тяните за край панели или выберите край и режим (0px / Иконки / Полная)',
+        posLeft: 'Слева',
+        posTop: 'Сверху',
+        posBottom: 'Снизу',
+        posRight: 'Справа',
+        dockSizeLabel: 'Размер панели задач:',
+        bgSectionTitle: 'Фон лобби (Стили Log.Planner)',
+        bgSectionDesc: 'Сетки, точечные матрицы, градиенты или своё изображение',
+        catAll: 'Все',
+        catGrid: 'Сетки',
+        catMesh: 'Градиенты',
+        catLive: 'Живые',
+        bgCustomUrl: 'URL своей картинки',
+        bgUploadFile: 'Загрузить файл',
+        bgDimLabel: 'Затемнение фона',
+        bgBlurLabel: 'Размытие фона',
+        backupTitle: 'Сохранение и резервная копия',
+        saveNowBtn: 'Сохранить сейчас',
+        exportJson: 'Экспорт JSON',
+        importJson: 'Импорт JSON',
+        resetAllBtn: 'Сбросить лобби',
+        closeBtn: 'Закрыть',
+        toastInvalidUrl: 'Введите корректный URL ссылки!',
+        toastDuplicated: 'Виджет дублирован',
+        toastDeleted: 'Виджет удалён',
+        toastExported: 'Конфигурация экспортирована в JSON',
+        toastImported: 'Конфигурация успешно загружена!',
+        toastImportError: 'Ошибка чтения JSON-файла',
+        toastResetDone: 'Лобби сброшено к стандартным настройкам'
+      },
+      uk: {
+        savedAuto: 'Автозбережено',
+        saving: 'Збереження...',
+        savedManual: 'Збережено вручну!',
+        editModeOff: 'Редагувати',
+        editModeOn: 'Вийти з правки',
+        addWidget: 'Додати віджет',
+        saveBtn: 'Зберегти',
+        settingsBtn: 'Налаштування',
+        dockSideShort: 'Край:',
+        importShort: 'Імпорт',
+        editBannerTitle: 'Режим редагування активний:',
+        editBannerHint: 'Перетягуйте картки, змінюйте їхній стиль, розмір або додавайте нові.',
+        layoutGrid: '⊞ По сітці',
+        layoutFree: '✥ Вільно',
+        newWidgetShort: 'Новий віджет',
+        doneEditing: 'Готово',
+        emptyTitle: 'Ваше лобі поки порожнє',
+        emptyDesc: 'Натисніть кнопку нижче, щоб додати посилання, нотатки, картинки або HTML-віджети.',
+        addFirstWidget: 'Створити перший віджет',
+        createWidgetTitle: 'Створення віджета',
+        editWidgetTitle: 'Редагування віджета',
+        basicWidgetsHeader: '⚡ Готові базові віджети (в 1 клік)',
+        widgetTypeLabel: 'Тип віджета',
+        typeLink: 'Посилання',
+        typeText: 'Текст',
+        typeImage: 'Картинка',
+        typeHtml: 'HTML Код',
+        fieldTitle: 'Заголовок (необовʼязково)',
+        fieldLogoHeader: 'Логотип / Іконка',
+        logoSourceLabel: 'Джерело логотипа:',
+        btnSiteFavicon: 'Лого з сайту',
+        btnUploadLogo: 'Файл (.ico/.png/...)',
+        fieldUrl: 'URL Посилання *',
+        fieldSubtitle: 'Опис / Підзаголовок',
+        fieldTextBody: 'Текст нотатки',
+        fieldTextSize: 'Розмір шрифту',
+        fieldTextAlign: 'Вирівнювання',
+        fieldImgUrl: 'Посилання на картинку (URL)',
+        fieldImgUpload: 'Або завантажити з пристрою',
+        fieldImgFit: 'Заповнення (Object Fit)',
+        fieldImgLink: 'Посилання при кліку (необовʼязково)',
+        fieldHtmlCode: 'HTML / CSS / JS код віджета',
+        insertHtmlExample: 'Вставити приклад (годинник)',
+        appearanceHeader: '🎨 Стиль і розмір картки (Log.Planner)',
+        resetCardStyle: 'Скинути стиль',
+        cardBgColor: 'Фон картки',
+        cardTextColor: 'Колір тексту',
+        cardBorderColor: 'Колір рамки',
+        useAccent: 'Акцент',
+        cardOpacity: 'Непрозорість',
+        colSpanLabel: 'Ширина (колонки)',
+        minHeightLabel: 'Висота віджета',
+        borderRadiusLabel: 'Заокруглення кутів',
+        cancelBtn: 'Скасувати',
+        saveWidgetBtn: 'Зберегти віджет',
+        settingsTitle: 'Налаштування лобі',
+        lobbyNameLabel: 'Назва лобі',
+        languageLabel: 'Основна мова',
+        accentColorTitle: 'Основний колір сайту',
+        accentColorDesc: 'Забарвлює кнопки, акценти, рамки та елементи інтерфейсу',
+        darkBase: 'Темна база',
+        lightBase: 'Світла база',
+        customColor: 'Свій колір',
+        layoutModeTitle: 'Режим переміщення віджетів',
+        layoutModeDesc: 'Авто-сітка за колонками або вільне перетягування у будь-яке місце',
+        snapGridLabel: 'Магнітна привʼязка (крок 20px)',
+        autoArrangeBtn: 'Впорядкувати картки',
+        dockPositionTitle: 'Панель завдань (як у Windows)',
+        dockPositionDesc: 'Тягніть за край панелі або оберіть край і режим (0px / Іконки / Повна)',
+        posLeft: 'Зліва',
+        posTop: 'Зверху',
+        posBottom: 'Знизу',
+        posRight: 'Справа',
+        dockSizeLabel: 'Розмір панелі завдань:',
+        bgSectionTitle: 'Фон лобі (Стилі Log.Planner)',
+        bgSectionDesc: 'Сітки, точкові матриці, градієнти або власне зображення',
+        catAll: 'Усі',
+        catGrid: 'Сітки',
+        catMesh: 'Градієнти',
+        catLive: 'Живі',
+        bgCustomUrl: 'URL своєї картинки',
+        bgUploadFile: 'Завантажити файл',
+        bgDimLabel: 'Затемнення фону',
+        bgBlurLabel: 'Розмиття фону',
+        backupTitle: 'Збереження та резервна копія',
+        saveNowBtn: 'Зберегти зараз',
+        exportJson: 'Експорт JSON',
+        importJson: 'Імпорт JSON',
+        resetAllBtn: 'Скинути лобі',
+        closeBtn: 'Закрити',
+        toastInvalidUrl: 'Введіть коректний URL посилання!',
+        toastDuplicated: 'Віджет дубльовано',
+        toastDeleted: 'Віджет видалено',
+        toastExported: 'Конфігурацію експортовано в JSON',
+        toastImported: 'Конфігурацію успішно завантажено!',
+        toastImportError: 'Помилка читання JSON-файлу',
+        toastResetDone: 'Лоббі скинуто до стандартних налаштувань'
+      },
+      en: {
+        savedAuto: 'Auto-saved',
+        saving: 'Saving...',
+        savedManual: 'Saved manually!',
+        editModeOff: 'Edit',
+        editModeOn: 'Exit Edit Mode',
+        addWidget: 'Add Widget',
+        saveBtn: 'Save',
+        settingsBtn: 'Settings',
+        dockSideShort: 'Side:',
+        importShort: 'Import',
+        editBannerTitle: 'Edit mode active:',
+        editBannerHint: 'Drag cards, customize styles, resize, or add new widgets.',
+        layoutGrid: '⊞ Grid',
+        layoutFree: '✥ Free Canvas',
+        newWidgetShort: 'New Widget',
+        doneEditing: 'Done',
+        emptyTitle: 'Your lobby is empty',
+        emptyDesc: 'Click the button below to add links, notes, images, or custom HTML widgets.',
+        addFirstWidget: 'Create First Widget',
+        createWidgetTitle: 'Create Widget',
+        editWidgetTitle: 'Edit Widget',
+        basicWidgetsHeader: '⚡ Ready-to-use Basic Widgets (1-click)',
+        widgetTypeLabel: 'Widget Type',
+        typeLink: 'Link',
+        typeText: 'Text',
+        typeImage: 'Image',
+        typeHtml: 'HTML Code',
+        fieldTitle: 'Title (optional)',
+        fieldLogoHeader: 'Logo / Icon',
+        logoSourceLabel: 'Logo source:',
+        btnSiteFavicon: 'Site Favicon',
+        btnUploadLogo: 'File (.ico/.png/...)',
+        fieldUrl: 'Link URL *',
+        fieldSubtitle: 'Subtitle / Description',
+        fieldTextBody: 'Note Text',
+        fieldTextSize: 'Font Size',
+        fieldTextAlign: 'Alignment',
+        fieldImgUrl: 'Image URL',
+        fieldImgUpload: 'Or upload from device',
+        fieldImgFit: 'Object Fit',
+        fieldImgLink: 'Click URL (optional)',
+        fieldHtmlCode: 'Widget HTML / CSS / JS Code',
+        insertHtmlExample: 'Insert example (Clock)',
+        appearanceHeader: '🎨 Card Style & Size (Log.Planner)',
+        resetCardStyle: 'Reset style',
+        cardBgColor: 'Card Background',
+        cardTextColor: 'Text Color',
+        cardBorderColor: 'Border Color',
+        useAccent: 'Accent',
+        cardOpacity: 'Opacity',
+        colSpanLabel: 'Width (Columns)',
+        minHeightLabel: 'Widget Height',
+        borderRadiusLabel: 'Corner Radius',
+        cancelBtn: 'Cancel',
+        saveWidgetBtn: 'Save Widget',
+        settingsTitle: 'Lobby Settings',
+        lobbyNameLabel: 'Lobby Title',
+        languageLabel: 'Primary Language',
+        accentColorTitle: 'Primary Site Color',
+        accentColorDesc: 'Colors buttons, accents, borders, and UI highlights',
+        darkBase: 'Dark Base',
+        lightBase: 'Light Base',
+        customColor: 'Custom Color',
+        layoutModeTitle: 'Widget Placement Mode',
+        layoutModeDesc: 'Auto-grid by columns or free drag-and-drop anywhere on screen',
+        snapGridLabel: 'Magnetic snap (20px step)',
+        autoArrangeBtn: 'Auto-arrange cards',
+        dockPositionTitle: 'Windows-style Taskbar',
+        dockPositionDesc: 'Drag taskbar edge or choose side & mode (0px / Icons / Full)',
+        posLeft: 'Left',
+        posTop: 'Top',
+        posBottom: 'Bottom',
+        posRight: 'Right',
+        dockSizeLabel: 'Taskbar size:',
+        bgSectionTitle: 'Lobby Background (Log.Planner Styles)',
+        bgSectionDesc: 'Grids, dot matrices, gradients, or your own image',
+        catAll: 'All',
+        catGrid: 'Grids',
+        catMesh: 'Gradients',
+        catLive: 'Live',
+        bgCustomUrl: 'Custom Image URL',
+        bgUploadFile: 'Upload File',
+        bgDimLabel: 'Background Dim',
+        bgBlurLabel: 'Background Blur',
+        backupTitle: 'Save & Backup',
+        saveNowBtn: 'Save Now',
+        exportJson: 'Export JSON',
+        importJson: 'Import JSON',
+        resetAllBtn: 'Reset Lobby',
+        closeBtn: 'Close',
+        toastInvalidUrl: 'Please enter a valid URL!',
+        toastDuplicated: 'Widget duplicated',
+        toastDeleted: 'Widget deleted',
+        toastExported: 'Configuration exported to JSON',
+        toastImported: 'Configuration imported!',
+        toastImportError: 'Failed to read JSON file',
+        toastResetDone: 'Lobby reset to defaults'
+      }
+    };
+
+    const ACCENT_SWATCHES = [
+      '#6366f1', // Indigo
+      '#8b5cf6', // Violet
+      '#ec4899', // Pink
+      '#f43f5e', // Rose
+      '#f97316', // Orange
+      '#eab308', // Amber
+      '#10b981', // Emerald
+      '#06b6d4', // Cyan
+      '#3b82f6'  // Blue
+    ];
+
+    const BG_PRESETS = [
+      {
+        id: 'lp-grid',
+        name: 'Log.Planner Grid',
+        cat: 'grid',
+        css: 'background-color: #0b0e17; background-image: linear-gradient(rgba(99,102,241,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,0.14) 1px, transparent 1px); background-size: 32px 32px;'
+      },
+      {
+        id: 'lp-dots',
+        name: 'Blueprint Dots',
+        cat: 'grid',
+        css: 'background-color: #090d16; background-image: radial-gradient(rgba(148,163,184,0.28) 1.5px, transparent 1.5px); background-size: 24px 24px;'
+      },
+      {
+        id: 'lp-matrix',
+        name: 'Graphite Matrix',
+        cat: 'grid',
+        css: 'background-color: #111318; background-image: linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px); background-size: 20px 20px;'
+      },
+      {
+        id: 'lp-paper',
+        name: 'Planner Paper',
+        cat: 'grid',
+        css: 'background-color: #e2e8f0; background-image: radial-gradient(rgba(15,23,42,0.22) 1.25px, transparent 1.25px); background-size: 20px 20px;'
+      },
+      {
+        id: 'lp-aurora',
+        name: 'Obsidian Aurora',
+        cat: 'mesh',
+        css: 'background: radial-gradient(at 15% 15%, rgba(99,102,241,0.45) 0px, transparent 55%), radial-gradient(at 85% 20%, rgba(236,72,153,0.35) 0px, transparent 50%), radial-gradient(at 50% 90%, rgba(6,182,212,0.35) 0px, transparent 55%), #090b12;'
+      },
+      {
+        id: 'lp-indigo',
+        name: 'Midnight Indigo',
+        cat: 'mesh',
+        css: 'background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #090d16 100%);'
+      },
+      {
+        id: 'lp-forest',
+        name: 'Forest Mist',
+        cat: 'mesh',
+        css: 'background: radial-gradient(at 20% 20%, rgba(16,185,129,0.35) 0px, transparent 55%), radial-gradient(at 80% 80%, rgba(6,95,70,0.45) 0px, transparent 55%), #071310;'
+      },
+      {
+        id: 'lp-live-orbs',
+        name: 'Floating Orbs',
+        cat: 'live',
+        live: true,
+        css: 'background: radial-gradient(circle at 50% 50%, #111625 0%, #07090f 100%);'
+      }
+    ];
+
+    const DEFAULT_STATE = {
+      lobbyTitle: 'MyHub',
+      language: 'ru',
+      accentColor: '#6366f1',
+      baseTheme: 'dark',
+      navPosition: 'left',
+      dockSize: 248,
+      lastOpenDockSize: 248,
+      layoutMode: 'grid',
+      freeSnap: true,
+      bgPreset: 'lp-grid',
+      bgCustomUrl: '',
+      bgDim: 25,
+      bgBlur: 0,
+      widgets: [
+        {
+          id: 'w-default-clock',
+          type: 'html',
+          title: 'Часы и дата',
+          icon: '🕒',
+          html: `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#fff;font-family:Inter,sans-serif;text-align:center;">
+  <div id="wclk" style="font-size:2.4rem;font-weight:800;letter-spacing:-0.03em;">00:00:00</div>
+  <div id="wdt" style="font-size:0.85rem;opacity:0.75;margin-top:4px;text-transform:capitalize;"></div>
+</div>
+<script>
+  function tick(){
+    const d = new Date();
+    document.getElementById('wclk').textContent = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    document.getElementById('wdt').textContent = d.toLocaleDateString([], {weekday:'long', day:'numeric', month:'long'});
+  }
+  tick(); setInterval(tick, 1000);
+<\/script>`,
+          style: {
+            bgColor: '#141824',
+            textColor: '#f8fafc',
+            borderColor: '#ffffff',
+            useAccentBorder: true,
+            bgOpacity: 78,
+            colSpan: 2,
+            minHeight: 190,
+            radius: '20px'
+          }
+        },
+        {
+          id: 'w-default-yt',
+          type: 'link',
+          title: 'YouTube',
+          url: 'https://www.youtube.com',
+          icon: 'https://www.google.com/s2/favicons?sz=128&domain=youtube.com',
+          subtitle: 'Видео, музыка и стримы',
+          style: {
+            bgColor: '#1e141a',
+            textColor: '#f8fafc',
+            borderColor: '#f43f5e',
+            useAccentBorder: false,
+            bgOpacity: 75,
+            colSpan: 1,
+            minHeight: 190,
+            radius: '20px'
+          }
+        },
+        {
+          id: 'w-default-gh',
+          type: 'link',
+          title: 'GitHub',
+          url: 'https://github.com',
+          icon: 'https://www.google.com/s2/favicons?sz=128&domain=github.com',
+          subtitle: 'Репозитории и проекты',
+          style: {
+            bgColor: '#141824',
+            textColor: '#f8fafc',
+            borderColor: '#ffffff',
+            useAccentBorder: false,
+            bgOpacity: 75,
+            colSpan: 1,
+            minHeight: 190,
+            radius: '20px'
+          }
+        },
+        {
+          id: 'w-default-note',
+          type: 'text',
+          title: 'Добро пожаловать!',
+          icon: '✨',
+          text: 'Нажмите на карандаш ✏️ в панели задач или в правом нижнем углу, чтобы добавлять свои ссылки, картинки, HTML-код или свободно перетаскивать карточки.',
+          textSize: 'text-sm',
+          textAlign: 'text-left',
+          style: {
+            bgColor: '#141824',
+            textColor: '#f8fafc',
+            borderColor: '#ffffff',
+            useAccentBorder: false,
+            bgOpacity: 75,
+            colSpan: 2,
+            minHeight: 150,
+            radius: '20px'
+          }
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. STATE & STORAGE MANAGEMENT
+    // =========================================================================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+        }
+      } catch (e) {
+        console.warn('Storage load error:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    let appState = loadState();
+    let isEditMode = false;
+    let activeWidgetType = 'link';
+    let draggedWidgetIndex = null;
+    let activeFreeAction = null;
+    let activeBgCategory = 'all';
+
+    function autoSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        const dot = document.getElementById('save-status-dot');
+        const txt = document.getElementById('save-status-text');
+        const dict = I18N[appState.language] || I18N.ru;
+        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0';
+        if (txt) txt.textContent = dict.savedAuto;
+      } catch (e) {
+        console.warn('AutoSave error:', e);
+      }
+    }
+
+    function manualSave() {
+      autoSave();
+      const dict = I18N[appState.language] || I18N.ru;
+      showToast('💾 ' + dict.savedManual);
+    }
+
+    function exportConfig() {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(appState, null, 2));
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute('href', dataStr);
+      dlAnchor.setAttribute('download', 'lobby-config.json');
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast((I18N[appState.language] || I18N.ru).toastExported);
+    }
+
+    function importConfig(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const dict = I18N[appState.language] || I18N.ru;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          appState = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), imported);
+          autoSave();
+          applyAllSettings();
+          renderWidgets();
+          showToast(dict.toastImported);
+        } catch (err) {
+          showToast(dict.toastImportError, true);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function resetToFactory() {
+      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      autoSave();
+      applyAllSettings();
+      renderWidgets();
+      showToast((I18N[appState.language] || I18N.ru).toastResetDone);
+    }
+
+    // =========================================================================
+    // 3. WINDOWS TASKBAR DOCK (0px -> ICONS -> ANY SIZE & 4 EDGES)
+    // =========================================================================
+    function setDockSize(size) {
+      const clamped = Math.max(0, Math.min(480, Math.round(Number(size) || 0)));
+      appState.dockSize = clamped;
+      if (clamped >= 56) {
+        appState.lastOpenDockSize = clamped;
+      }
+
+      document.documentElement.style.setProperty('--dock-size', clamped + 'px');
+      document.body.classList.toggle('dock-state-hidden', clamped === 0);
+      document.body.classList.toggle('dock-state-icons', clamped > 0 && clamped <= 96);
+
+      const slider = document.getElementById('set-dock-size');
+      const valLabel = document.getElementById('set-dock-size-val');
+      if (slider) slider.value = clamped;
+      if (valLabel) valLabel.textContent = clamped + 'px';
+
+      autoSave();
+    }
+
+    function cycleDockPresetSize() {
+      const cur = Number(appState.dockSize || 0);
+      if (cur > 96) {
+        setDockSize(64);
+      } else if (cur > 0) {
+        setDockSize(0);
+      } else {
+        setDockSize(appState.lastOpenDockSize || 248);
+      }
+    }
+
+    function setNavPosition(pos) {
+      const valid = ['left', 'right', 'top', 'bottom'].includes(pos) ? pos : 'left';
+      appState.navPosition = valid;
+      document.body.classList.remove('nav-left', 'nav-right', 'nav-top', 'nav-bottom');
+      document.body.classList.add('nav-' + valid);
+
+      const dock = document.getElementById('lobby-dock');
+      const nav = document.getElementById('dock-nav-items');
+      const footer = document.getElementById('dock-footer');
+      const isHorizontal = (valid === 'top' || valid === 'bottom');
+
+      if (dock) {
+        dock.classList.toggle('flex-row', isHorizontal);
+        dock.classList.toggle('flex-col', !isHorizontal);
+      }
+      if (nav) {
+        nav.classList.toggle('flex-row', isHorizontal);
+        nav.classList.toggle('flex-col', !isHorizontal);
+        nav.classList.toggle('py-2', !isHorizontal);
+      }
+      if (footer) {
+        footer.classList.toggle('flex-row', isHorizontal);
+        footer.classList.toggle('flex-col', !isHorizontal);
+        footer.classList.toggle('border-t', !isHorizontal);
+        footer.classList.toggle('pt-2', !isHorizontal);
+      }
+
+      // Highlight active position buttons
+      ['left', 'top', 'bottom', 'right'].forEach(side => {
+        const qBtn = document.getElementById('quick-pos-' + side);
+        const sBtn = document.getElementById('btn-pos-' + side);
+        if (qBtn) qBtn.classList.toggle('accent-bg', side === valid);
+        if (sBtn) sBtn.classList.toggle('accent-bg', side === valid);
+      });
+
+      // Move floating pencil FAB away from right dock if needed
+      const fab = document.getElementById('fab-pencil');
+      if (fab) {
+        fab.style.right = valid === 'right' ? 'auto' : '1.5rem';
+        fab.style.left = valid === 'right' ? '1.5rem' : 'auto';
+        fab.style.bottom = valid === 'bottom' ? '5.5rem' : '1.5rem';
+      }
+
+      // Adjust default size when switching between vertical and horizontal taskbar
+      if (isHorizontal && appState.dockSize > 110) {
+        setDockSize(64);
+      } else if (!isHorizontal && appState.dockSize === 64) {
+        setDockSize(248);
+      } else {
+        autoSave();
+      }
+    }
+
+    function initTaskbarResizer() {
+      const resizer = document.getElementById('dock-resizer');
+      const peekTrigger = document.getElementById('dock-peek-trigger');
+      let resizingDock = false;
+      let dragMoved = false;
+
+      const computeSizeFromClient = (clientX, clientY) => {
+        const pos = appState.navPosition || 'left';
+        let raw = 0;
+        if (pos === 'left') raw = clientX;
+        else if (pos === 'right') raw = window.innerWidth - clientX;
+        else if (pos === 'top') raw = clientY;
+        else if (pos === 'bottom') raw = window.innerHeight - clientY;
+
+        if (raw < 28) return 0;
+        if (raw >= 45 && raw <= 82) return 64;
+        return Math.max(48, Math.min(420, raw));
+      };
+
+      const startDockDrag = () => {
+        resizingDock = true;
+        dragMoved = false;
+        document.body.classList.add('dock-resizing');
+      };
+
+      if (resizer) {
+        resizer.addEventListener('mousedown', e => { e.preventDefault(); startDockDrag(); });
+        resizer.addEventListener('touchstart', () => startDockDrag(), { passive: true });
+      }
+
+      if (peekTrigger) {
+        peekTrigger.addEventListener('mousedown', e => { e.preventDefault(); startDockDrag(); });
+        peekTrigger.addEventListener('touchstart', () => startDockDrag(), { passive: true });
+        peekTrigger.addEventListener('click', () => {
+          if (!dragMoved && Number(appState.dockSize) === 0) {
+            setDockSize(appState.lastOpenDockSize || 248);
+          }
+        });
+      }
+
+      const onMove = (clientX, clientY) => {
+        if (!resizingDock) return;
+        dragMoved = true;
+        setDockSize(computeSizeFromClient(clientX, clientY));
+      };
+
+      const onEnd = () => {
+        if (!resizingDock) return;
+        resizingDock = false;
+        document.body.classList.remove('dock-resizing');
+      };
+
+      window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchmove', e => {
+        if (resizingDock && e.touches[0]) {
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', onEnd);
+    }
+
+    // =========================================================================
+    // 4. LAYOUT MODE (GRID VS FREE CANVAS)
+    // =========================================================================
+    function setLayoutMode(mode) {
+      const valid = mode === 'free' ? 'free' : 'grid';
+      if (valid === 'free' && appState.layoutMode !== 'free') {
+        const gridEl = document.getElementById('widgets-grid');
+        const gridRect = gridEl ? gridEl.getBoundingClientRect() : { left: 0, top: 0 };
+        appState.widgets.forEach((w, idx) => {
+          if (!w.freePos) {
+            const cardEl = gridEl ? gridEl.querySelector(`.widget-card[data-index="${idx}"]`) : null;
+            if (cardEl) {
+              const r = cardEl.getBoundingClientRect();
+              w.freePos = {
+                x: Math.max(0, Math.round(r.left - gridRect.left)),
+                y: Math.max(0, Math.round(r.top - gridRect.top)),
+                w: Math.max(180, Math.round(r.width)),
+                h: Math.max(110, Math.round(r.height))
+              };
+            } else {
+              w.freePos = {
+                x: (idx % 3) * 340,
+                y: Math.floor(idx / 3) * 210,
+                w: 320,
+                h: Number(w.style?.minHeight || 190)
+              };
+            }
+          }
+        });
+      }
+      appState.layoutMode = valid;
+      updateLayoutModeUI();
+      autoSave();
+      renderWidgets();
+    }
+
+    function updateLayoutModeUI() {
+      const isFree = appState.layoutMode === 'free';
+      const snapOn = appState.freeSnap !== false;
+
+      const bGrid = document.getElementById('banner-layout-grid');
+      const bFree = document.getElementById('banner-layout-free');
+      const sGrid = document.getElementById('set-layout-grid');
+      const sFree = document.getElementById('set-layout-free');
+      if (bGrid) bGrid.classList.toggle('accent-bg', !isFree);
+      if (bFree) bFree.classList.toggle('accent-bg', isFree);
+      if (sGrid) sGrid.classList.toggle('accent-bg', !isFree);
+      if (sFree) sFree.classList.toggle('accent-bg', isFree);
+
+      const snapBtn = document.getElementById('banner-snap-btn');
+      const snapLabel = document.getElementById('banner-snap-label');
+      const setFreeOpts = document.getElementById('set-free-options');
+      const setSnapCheck = document.getElementById('set-free-snap');
+      if (snapBtn) snapBtn.classList.toggle('hidden', !isFree);
+      if (snapLabel) snapLabel.textContent = snapOn ? 'Шаг 20px: ВКЛ' : 'Шаг 20px: ВЫКЛ';
+      if (setFreeOpts) setFreeOpts.classList.toggle('hidden', !isFree);
+      if (setSnapCheck) setSnapCheck.checked = snapOn;
+    }
+
+    function toggleFreeSnap() {
+      setFreeSnap(!(appState.freeSnap !== false));
+    }
+
+    function setFreeSnap(enabled) {
+      appState.freeSnap = !!enabled;
+      updateLayoutModeUI();
+      autoSave();
+      renderWidgets();
+    }
+
+    function autoArrangeFreeWidgets() {
+      const cols = Math.max(1, Math.floor((window.innerWidth - (appState.dockSize || 0) - 80) / 340));
+      appState.widgets.forEach((w, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        w.freePos = {
+          x: col * 340,
+          y: row * 220,
+          w: 320,
+          h: Number(w.style?.minHeight || 190)
+        };
+      });
+      autoSave();
+      renderWidgets();
+    }
+
+    // =========================================================================
+    // 5. THEME, ACCENT COLOR, BACKGROUND & LANGUAGE
+    // =========================================================================
+    function hexToRgbString(hex) {
+      const clean = (hex || '#6366f1').replace('#', '');
+      const full = clean.length === 3
+        ? clean.split('').map(c => c + c).join('')
+        : clean.padEnd(6, '0');
+      const num = parseInt(full, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `${r}, ${g}, ${b}`;
+    }
+
+    function setAccentColor(hex) {
+      appState.accentColor = hex;
+      document.documentElement.style.setProperty('--accent', hex);
+      document.documentElement.style.setProperty('--accent-rgb', hexToRgbString(hex));
+      const picker = document.getElementById('set-accent-picker');
+      if (picker) picker.value = hex;
+      renderAccentSwatches();
+      autoSave();
+    }
+
+    function renderAccentSwatches() {
+      const wrap = document.getElementById('accent-swatches');
+      if (!wrap) return;
+      wrap.innerHTML = ACCENT_SWATCHES.map(color => {
+        const active = (appState.accentColor || '').toLowerCase() === color.toLowerCase();
+        return `<button type="button" onclick="setAccentColor('${color}')" class="w-7 h-7 rounded-full transition transform hover:scale-110 ${active ? 'ring-2 ring-white scale-110' : 'opacity-85'}" style="background:${color};"></button>`;
+      }).join('');
+    }
+
+    function setBaseTheme(theme) {
+      appState.baseTheme = theme === 'light' ? 'light' : 'dark';
+      document.body.classList.toggle('theme-light', appState.baseTheme === 'light');
+      const btnDark = document.getElementById('btn-base-dark');
+      const btnLight = document.getElementById('btn-base-light');
+      if (btnDark) btnDark.classList.toggle('accent-bg', appState.baseTheme === 'dark');
+      if (btnLight) btnLight.classList.toggle('accent-bg', appState.baseTheme === 'light');
+      autoSave();
+    }
+
+    function updateLobbyTitle(val) {
+      appState.lobbyTitle = val || 'MyHub';
+      const el = document.getElementById('lobby-title-display');
+      if (el) el.textContent = appState.lobbyTitle;
+      document.title = appState.lobbyTitle + ' — Personal Lobby';
+      autoSave();
+    }
+
+    function changeLanguage(lang) {
+      appState.language = I18N[lang] ? lang : 'ru';
+      const dict = I18N[appState.language];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+      const editLabel = document.getElementById('edit-mode-label');
+      if (editLabel) editLabel.textContent = isEditMode ? dict.editModeOn : dict.editModeOff;
+      autoSave();
+    }
+
+    function filterBgCategory(cat) {
+      activeBgCategory = cat;
+      ['all', 'grid', 'mesh', 'live'].forEach(c => {
+        const btn = document.getElementById('bg-cat-' + c);
+        if (btn) {
+          btn.classList.toggle('accent-bg', c === cat);
+          btn.classList.toggle('opacity-75', c !== cat);
+        }
+      });
+      renderBgPresets();
+    }
+
+    function renderBgPresets() {
+      const container = document.getElementById('bg-presets-grid');
+      if (!container) return;
+      const list = activeBgCategory === 'all'
+        ? BG_PRESETS
+        : BG_PRESETS.filter(p => p.cat === activeBgCategory);
+
+      container.innerHTML = list.map(p => {
+        const isSelected = !appState.bgCustomUrl && appState.bgPreset === p.id;
+        return `
+          <button type="button" onclick="selectBgPreset('${p.id}')" class="group relative h-16 rounded-2xl overflow-hidden border transition text-left p-2 flex items-end ${isSelected ? 'accent-border ring-2 ring-white/40' : 'border-white/15 hover:border-white/40'}" style="${p.css}">
+            <span class="relative z-10 text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-black/60 text-white backdrop-blur-sm truncate max-w-full">${p.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectBgPreset(presetId) {
+      appState.bgPreset = presetId;
+      appState.bgCustomUrl = '';
+      const urlInput = document.getElementById('set-bg-url');
+      if (urlInput) urlInput.value = '';
+      applyBackground();
+      renderBgPresets();
+      autoSave();
+    }
+
+    function applyCustomBgUrl() {
+      const url = (document.getElementById('set-bg-url').value || '').trim();
+      if (!url) return;
+      appState.bgCustomUrl = url;
+      applyBackground();
+      renderBgPresets();
+      autoSave();
+    }
+
+    function handleBgFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        appState.bgCustomUrl = e.target.result;
+        applyBackground();
+        renderBgPresets();
+        autoSave();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateBgOverlay(val) {
+      appState.bgDim = Number(val);
+      const label = document.getElementById('set-dim-val');
+      if (label) label.textContent = appState.bgDim + '%';
+      document.documentElement.style.setProperty('--bg-overlay-opacity', (appState.bgDim / 100).toFixed(2));
+      autoSave();
+    }
+
+    function updateBgBlur(val) {
+      appState.bgBlur = Number(val);
+      const label = document.getElementById('set-blur-val');
+      if (label) label.textContent = appState.bgBlur + 'px';
+      document.documentElement.style.setProperty('--bg-blur', appState.bgBlur + 'px');
+      autoSave();
+    }
+
+    function applyBackground() {
+      const bgLayer = document.getElementById('bg-layer');
+      const orbsLayer = document.getElementById('bg-animated-orbs');
+      if (!bgLayer) return;
+
+      if (appState.bgCustomUrl) {
+        bgLayer.style.cssText = `background-image: url("${appState.bgCustomUrl.replace(/"/g, '%22')}"); background-size: cover; background-position: center;`;
+        if (orbsLayer) orbsLayer.classList.remove('active');
+      } else {
+        const preset = BG_PRESETS.find(p => p.id === appState.bgPreset) || BG_PRESETS[0];
+        bgLayer.style.cssText = preset.css;
+        if (orbsLayer) orbsLayer.classList.toggle('active', !!preset.live);
+      }
+
+      document.documentElement.style.setProperty('--bg-overlay-opacity', ((appState.bgDim ?? 25) / 100).toFixed(2));
+      document.documentElement.style.setProperty('--bg-blur', (appState.bgBlur ?? 0) + 'px');
+    }
+
+    function applyAllSettings() {
+      const titleInput = document.getElementById('set-lobby-title');
+      if (titleInput) titleInput.value = appState.lobbyTitle || 'MyHub';
+      updateLobbyTitle(appState.lobbyTitle || 'MyHub');
+
+      const langSelect = document.getElementById('set-language');
+      if (langSelect) langSelect.value = appState.language || 'ru';
+      changeLanguage(appState.language || 'ru');
+
+      setAccentColor(appState.accentColor || '#6366f1');
+      setBaseTheme(appState.baseTheme || 'dark');
+      setNavPosition(appState.navPosition || 'left');
+      setDockSize(appState.dockSize !== undefined ? appState.dockSize : 248);
+      updateLayoutModeUI();
+
+      const dimSlider = document.getElementById('set-bg-dim');
+      const dimLabel = document.getElementById('set-dim-val');
+      if (dimSlider) dimSlider.value = appState.bgDim ?? 25;
+      if (dimLabel) dimLabel.textContent = (appState.bgDim ?? 25) + '%';
+
+      const blurSlider = document.getElementById('set-bg-blur');
+      const blurLabel = document.getElementById('set-blur-val');
+      if (blurSlider) blurSlider.value = appState.bgBlur ?? 0;
+      if (blurLabel) blurLabel.textContent = (appState.bgBlur ?? 0) + 'px';
+
+      const bgUrlInput = document.getElementById('set-bg-url');
+      if (bgUrlInput) bgUrlInput.value = appState.bgCustomUrl && !appState.bgCustomUrl.startsWith('data:') ? appState.bgCustomUrl : '';
+
+      renderBgPresets();
+      applyBackground();
+    }
+
+    // =========================================================================
+    // 6. EDIT MODE TOGGLE
+    // =========================================================================
+    function toggleEditMode() {
+      isEditMode = !isEditMode;
+      const body = document.body;
+      body.classList.toggle('edit-mode', isEditMode);
+      body.classList.toggle('view-mode', !isEditMode);
+
+      const banner = document.getElementById('edit-banner');
+      if (banner) banner.classList.toggle('hidden', !isEditMode);
+
+      const dict = I18N[appState.language] || I18N.ru;
+      const label = document.getElementById('edit-mode-label');
+      if (label) label.textContent = isEditMode ? dict.editModeOn : dict.editModeOff;
+
+      const btn = document.getElementById('btn-toggle-edit');
+      const fab = document.getElementById('fab-pencil');
+      if (btn) btn.classList.toggle('edit-active-btn', isEditMode);
+      if (fab) fab.classList.toggle('edit-active-btn', isEditMode);
+
+      renderWidgets();
+    }
+
+    function renderWidgetLogo(iconVal, fallbackEmoji = '🔗', sizeClass = 'w-11 h-11 text-2xl') {
+      const clean = (iconVal || '').trim();
+      if (!clean) {
+        return `<div class="${sizeClass} rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">${fallbackEmoji}</div>`;
+      }
+      if (clean.startsWith('http') || clean.startsWith('data:')) {
+        return `<div class="${sizeClass} rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0 overflow-hidden p-1.5">
+          <img src="${escapeAttr(clean)}" alt="" class="w-full h-full object-contain" onerror="this.parentElement.textContent='${fallbackEmoji}'" />
+        </div>`;
+      }
+      return `<div class="${sizeClass} rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">${escapeHtml(clean)}</div>`;
+    }
+
+    // =========================================================================
+    // 7. RENDER WIDGETS GRID & FREE CANVAS
+    // =========================================================================
+    function renderWidgets() {
+      const grid = document.getElementById('widgets-grid');
+      const emptyState = document.getElementById('empty-state');
+      if (!grid) return;
+
+      const isFree = (appState.layoutMode === 'free');
+      const snapEnabled = (appState.freeSnap !== false);
+      grid.classList.toggle('layout-free', isFree);
+      grid.classList.toggle('snap-active', isFree && snapEnabled);
+
+      if (!appState.widgets || appState.widgets.length === 0) {
+        grid.innerHTML = '';
+        grid.style.minHeight = '';
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+
+      if (emptyState) emptyState.classList.add('hidden');
+
+      let maxFreeBottom = 600;
+
+      grid.innerHTML = appState.widgets.map((w, index) => {
+        const st = w.style || {};
+        const colSpan = Number(st.colSpan || 1);
+        const spanClass = isFree ? '' : (colSpan === 4
+          ? 'col-span-1 sm:col-span-2 lg:col-span-4'
+          : colSpan === 3
+            ? 'col-span-1 sm:col-span-2 lg:col-span-3'
+            : colSpan === 2
+              ? 'col-span-1 sm:col-span-2'
+              : 'col-span-1');
+
+        // Default free coordinates if created directly in Free mode
+        if (isFree && !w.freePos) {
+          const col = index % 3;
+          const row = Math.floor(index / 3);
+          w.freePos = {
+            x: col * 340,
+            y: row * 210,
+            w: colSpan > 1 ? 460 : 320,
+            h: Number(st.minHeight || 190)
+          };
+        }
+
+        if (isFree && w.freePos) {
+          maxFreeBottom = Math.max(maxFreeBottom, w.freePos.y + w.freePos.h + 120);
+        }
+
+        const bgRgb = hexToRgbString(st.bgColor || '#141824');
+        const opacity = (st.bgOpacity !== undefined ? Number(st.bgOpacity) : 75) / 100;
+        const textColor = st.textColor || '#f8fafc';
+        const borderCss = st.useAccentBorder
+          ? '1px solid var(--accent)'
+          : `1px solid rgba(${hexToRgbString(st.borderColor || '#ffffff')}, 0.16)`;
+        const radius = st.radius || '20px';
+        const minHeight = isFree && w.freePos ? w.freePos.h : Number(st.minHeight || 190);
+        const isClickable = !isEditMode && ((w.type === 'link' && w.url) || (w.type === 'image' && w.imgLink));
+
+        const editControls = isEditMode ? `
+          <div class="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 bg-black/75 backdrop-blur-md px-2 py-1 rounded-xl border border-white/15 shadow-lg" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">
+            ${!isFree ? `<button type="button" onclick="cycleWidgetWidth('${w.id}')" class="px-1.5 py-0.5 rounded hover:bg-white/20 text-[11px] font-bold text-white" title="Изменить ширину">${colSpan}x</button>` : `<button type="button" onclick="bringWidgetToFront('${w.id}')" class="px-1.5 py-0.5 rounded hover:bg-white/20 text-[11px] font-bold text-white" title="На передний план">⬆️</button>`}
+            <button type="button" onclick="openWidgetModal('${w.id}')" class="p-1 rounded hover:bg-white/20 text-white" title="Редактировать">✏️</button>
+            <button type="button" onclick="duplicateWidget('${w.id}')" class="p-1 rounded hover:bg-white/20 text-white" title="Дублировать">📄</button>
+            <button type="button" onclick="deleteWidget('${w.id}')" class="p-1 rounded hover:bg-rose-500/40 text-rose-300" title="Удалить">🗑️</button>
+          </div>
+          ${isFree ? `<div class="free-resize-handle" onmousedown="startFreeResize(event, ${index})" ontouchstart="startFreeResize(event, ${index})" title="Потяните, чтобы изменить размер карточки"></div>` : ''}
+        ` : '';
+
+        // Inner Content by Type
+        let innerHtml = '';
+        if (w.type === 'link') {
+          const displayHost = (w.url || '').replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
+          innerHtml = `
+            <div class="flex-1 p-5 flex flex-col justify-between gap-3">
+              <div class="flex items-start justify-between gap-3">
+                ${renderWidgetLogo(w.icon, '🔗')}
+                <span class="text-xs opacity-45 font-mono truncate max-w-[140px]">${escapeHtml(displayHost)}</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-base sm:text-lg leading-snug">${escapeHtml(w.title || displayHost || 'Ссылка')}</h3>
+                ${w.subtitle ? `<p class="text-xs opacity-75 mt-1 line-clamp-2">${escapeHtml(w.subtitle)}</p>` : ''}
+              </div>
+            </div>
+          `;
+        } else if (w.type === 'text') {
+          const hasHeader = w.title || w.icon;
+          innerHtml = `
+            <div class="flex-1 p-5 flex flex-col justify-between gap-3">
+              ${hasHeader ? `
+                <div class="flex items-center gap-2.5">
+                  ${w.icon ? renderWidgetLogo(w.icon, '📝', 'w-8 h-8 text-base') : ''}
+                  ${w.title ? `<h3 class="font-bold text-base leading-tight">${escapeHtml(w.title)}</h3>` : ''}
+                </div>
+              ` : ''}
+              <div class="flex-1 whitespace-pre-wrap break-words leading-relaxed opacity-90 ${escapeAttr(w.textSize || 'text-base')} ${escapeAttr(w.textAlign || 'text-left')}">${escapeHtml(w.text || '')}</div>
+            </div>
+          `;
+        } else if (w.type === 'image') {
+          const imgSrc = w.imgUrl || 'https://placehold.co/600x400/1e293b/94a3b8?text=Image';
+          const fitClass = w.imgFit === 'object-contain' ? 'object-contain p-2' : 'object-cover';
+          innerHtml = `
+            <div class="relative flex-1 w-full h-full overflow-hidden flex items-center justify-center">
+              <img src="${escapeAttr(imgSrc)}" alt="${escapeAttr(w.title || 'Widget Image')}" class="w-full h-full ${fitClass}" onerror="this.src='https://placehold.co/600x400/1e293b/94a3b8?text=Image+Error'" />
+              ${w.title ? `
+                <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-4 py-3 flex items-center gap-2">
+                  ${w.icon ? `<span class="text-base">${escapeHtml(w.icon)}</span>` : ''}
+                  <span class="text-sm font-semibold text-white truncate">${escapeHtml(w.title)}</span>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        } else if (w.type === 'html') {
+          const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent;color:${escapeAttr(textColor)};font-family:Inter,-apple-system,sans-serif;}</style></head><body>${w.html || ''}</body></html>`;
+          innerHtml = `
+            <div class="flex-1 flex flex-col w-full h-full overflow-hidden">
+              ${w.title ? `
+                <div class="px-4 pt-3 pb-1 flex items-center gap-2 text-xs font-semibold opacity-75 shrink-0">
+                  ${w.icon ? `<span>${escapeHtml(w.icon)}</span>` : ''}
+                  <span class="truncate">${escapeHtml(w.title)}</span>
+                </div>
+              ` : ''}
+              <iframe sandbox="allow-scripts allow-forms allow-popups allow-same-origin" srcdoc="${escapeAttr(srcDoc)}" class="w-full flex-1 border-0 bg-transparent ${isEditMode ? 'pointer-events-none' : ''}"></iframe>
+            </div>
+          `;
+        }
+
+        const positionStyle = isFree && w.freePos
+          ? `left: ${w.freePos.x}px; top: ${w.freePos.y}px; width: ${w.freePos.w}px; height: ${w.freePos.h}px; z-index: ${w.zIndex || (index + 1)};`
+          : `min-height: ${minHeight}px;`;
+
+        return `
+          <div class="widget-card ${spanClass} ${isClickable ? 'is-clickable cursor-pointer' : ''}"
+            data-index="${index}"
+            draggable="${isEditMode && !isFree}"
+            ondragstart="handleDragStart(event, ${index})"
+            ondragover="handleDragOver(event)"
+            ondragleave="handleDragLeave(event)"
+            ondrop="handleDrop(event, ${index})"
+            onmousedown="startFreeDrag(event, ${index})"
+            ontouchstart="startFreeDrag(event, ${index})"
+            onclick="handleWidgetClick('${w.id}')"
+            style="
+              background-color: rgba(${bgRgb}, ${opacity});
+              color: ${textColor};
+              border: ${borderCss};
+              border-radius: ${radius};
+              ${positionStyle}
+            ">
+            ${editControls}
+            ${innerHtml}
+          </div>
+        `;
+      }).join('');
+
+      grid.style.minHeight = isFree ? `${maxFreeBottom}px` : '';
+    }
+
+    function bringWidgetToFront(id) {
+      const maxZ = appState.widgets.reduce((m, item, i) => Math.max(m, item.zIndex || (i + 1)), 1);
+      const w = appState.widgets.find(item => item.id === id);
+      if (w) {
+        w.zIndex = maxZ + 1;
+        autoSave();
+        renderWidgets();
+      }
+    }
+
+    // Free-Canvas Drag & Resize Handlers
+    function startFreeDrag(e, index) {
+      if (!isEditMode || appState.layoutMode !== 'free') return;
+      if (e.target.closest('button') || e.target.closest('.free-resize-handle')) return;
+      const point = e.touches ? e.touches[0] : e;
+      const w = appState.widgets[index];
+      if (!w || !w.freePos) return;
+
+      // Bring card to top when grabbed
+      const maxZ = appState.widgets.reduce((m, item, i) => Math.max(m, item.zIndex || (i + 1)), 1);
+      w.zIndex = maxZ + 1;
+      e.currentTarget.style.zIndex = w.zIndex;
+
+      activeFreeAction = {
+        mode: 'drag',
+        index,
+        cardEl: e.currentTarget,
+        startX: point.clientX,
+        startY: point.clientY,
+        origX: w.freePos.x,
+        origY: w.freePos.y
+      };
+    }
+
+    function startFreeResize(e, index) {
+      if (!isEditMode || appState.layoutMode !== 'free') return;
+      e.stopPropagation();
+      const point = e.touches ? e.touches[0] : e;
+      const w = appState.widgets[index];
+      if (!w || !w.freePos) return;
+      const cardEl = e.currentTarget.closest('.widget-card');
+
+      activeFreeAction = {
+        mode: 'resize',
+        index,
+        cardEl,
+        startX: point.clientX,
+        startY: point.clientY,
+        origW: w.freePos.w,
+        origH: w.freePos.h
+      };
+    }
+
+    function initFreeCanvasInteractions() {
+      const handleMove = (clientX, clientY) => {
+        if (!activeFreeAction) return;
+        const { mode, index, cardEl, startX, startY, origX, origY, origW, origH } = activeFreeAction;
+        const w = appState.widgets[index];
+        if (!w || !w.freePos) return;
+        const step = (appState.freeSnap !== false) ? 20 : 1;
+        const gridEl = document.getElementById('widgets-grid');
+        const maxContainerWidth = gridEl ? gridEl.clientWidth : window.innerWidth;
+
+        if (mode === 'drag') {
+          const maxX = Math.max(0, maxContainerWidth - (w.freePos.w || 180));
+          let nx = Math.max(0, Math.min(maxX, origX + (clientX - startX)));
+          let ny = Math.max(0, origY + (clientY - startY));
+          nx = Math.min(maxX, Math.round(nx / step) * step);
+          ny = Math.round(ny / step) * step;
+          w.freePos.x = nx;
+          w.freePos.y = ny;
+          if (cardEl) {
+            cardEl.style.left = nx + 'px';
+            cardEl.style.top = ny + 'px';
+          }
+        } else if (mode === 'resize') {
+          const maxW = Math.max(150, maxContainerWidth - (w.freePos.x || 0));
+          let nw = Math.max(150, Math.min(maxW, origW + (clientX - startX)));
+          let nh = Math.max(90, origH + (clientY - startY));
+          nw = Math.min(maxW, Math.round(nw / step) * step);
+          nh = Math.round(nh / step) * step;
+          w.freePos.w = nw;
+          w.freePos.h = nh;
+          w.style.minHeight = nh;
+          if (cardEl) {
+            cardEl.style.width = nw + 'px';
+            cardEl.style.height = nh + 'px';
+          }
+        }
+      };
+
+      const handleEnd = () => {
+        if (!activeFreeAction) return;
+        activeFreeAction = null;
+        autoSave();
+        renderWidgets();
+      };
+
+      window.addEventListener('mousemove', e => handleMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', handleEnd);
+      window.addEventListener('touchmove', e => {
+        if (activeFreeAction && e.touches[0]) {
+          handleMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', handleEnd);
+    }
+
+    function handleWidgetClick(id) {
+      if (isEditMode) return;
+      const w = appState.widgets.find(item => item.id === id);
+      if (!w) return;
+      if (w.type === 'link' && w.url) {
+        const targetUrl = /^https?:\/\//i.test(w.url) ? w.url : 'https://' + w.url;
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      } else if (w.type === 'image' && w.imgLink) {
+        const targetUrl = /^https?:\/\//i.test(w.imgLink) ? w.imgLink : 'https://' + w.imgLink;
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
+
+    // Drag & Drop Reordering
+    function handleDragStart(e, index) {
+      if (!isEditMode) return;
+      draggedWidgetIndex = index;
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleDragOver(e) {
+      if (!isEditMode) return;
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over');
+    }
+
+    function handleDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over');
+    }
+
+    function handleDrop(e, targetIndex) {
+      if (!isEditMode) return;
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      if (draggedWidgetIndex === null || draggedWidgetIndex === targetIndex) return;
+      const moved = appState.widgets.splice(draggedWidgetIndex, 1)[0];
+      appState.widgets.splice(targetIndex, 0, moved);
+      draggedWidgetIndex = null;
+      autoSave();
+      renderWidgets();
+    }
+
+    // Quick Widget Actions in Edit Mode
+    function cycleWidgetWidth(id) {
+      const w = appState.widgets.find(item => item.id === id);
+      if (!w) return;
+      const current = Number(w.style?.colSpan || 1);
+      w.style.colSpan = current >= 4 ? 1 : current + 1;
+      autoSave();
+      renderWidgets();
+    }
+
+    function duplicateWidget(id) {
+      const idx = appState.widgets.findIndex(item => item.id === id);
+      if (idx === -1) return;
+      const copy = JSON.parse(JSON.stringify(appState.widgets[idx]));
+      copy.id = 'w-' + Date.now();
+      appState.widgets.splice(idx + 1, 0, copy);
+      autoSave();
+      renderWidgets();
+      showToast((I18N[appState.language] || I18N.ru).toastDuplicated);
+    }
+
+    function deleteWidget(id) {
+      appState.widgets = appState.widgets.filter(item => item.id !== id);
+      autoSave();
+      renderWidgets();
+      showToast((I18N[appState.language] || I18N.ru).toastDeleted);
+    }
+
+    // =========================================================================
+    // 8. WIDGET CREATOR / EDITOR MODAL
+    // =========================================================================
+    function openWidgetModal(widgetId = null) {
+      const modal = document.getElementById('widget-modal');
+      const dict = I18N[appState.language] || I18N.ru;
+      const titleEl = document.getElementById('widget-modal-title');
+
+      // Reset form first
+      document.getElementById('widget-form').reset();
+      document.getElementById('w-id').value = '';
+      updateLogoPreview('');
+      resetWidgetStyleDefaults();
+
+      if (widgetId) {
+        const w = appState.widgets.find(item => item.id === widgetId);
+        if (!w) return;
+        titleEl.textContent = dict.editWidgetTitle;
+        document.getElementById('w-id').value = w.id;
+        document.getElementById('w-title').value = w.title || '';
+        selectWidgetType(w.type || 'link');
+
+        // Populate type-specific fields
+        document.getElementById('w-url').value = w.url || '';
+        document.getElementById('w-icon').value = w.icon || '';
+        updateLogoPreview(w.icon || '');
+        document.getElementById('w-subtitle').value = w.subtitle || '';
+        document.getElementById('w-text').value = w.text || '';
+        document.getElementById('w-text-size').value = w.textSize || 'text-base';
+        document.getElementById('w-text-align').value = w.textAlign || 'text-left';
+        document.getElementById('w-img-url').value = w.imgUrl || '';
+        document.getElementById('w-img-fit').value = w.imgFit || 'object-cover';
+        document.getElementById('w-img-link').value = w.imgLink || '';
+        document.getElementById('w-html').value = w.html || '';
+
+        // Populate style fields
+        const st = w.style || {};
+        document.getElementById('w-bg-color').value = st.bgColor || '#141824';
+        document.getElementById('w-bg-color-hex').textContent = st.bgColor || '#141824';
+        document.getElementById('w-text-color').value = st.textColor || '#f8fafc';
+        document.getElementById('w-text-color-hex').textContent = st.textColor || '#f8fafc';
+        document.getElementById('w-border-color').value = st.borderColor || '#ffffff';
+        document.getElementById('w-use-accent-border').checked = !!st.useAccentBorder;
+        const op = st.bgOpacity !== undefined ? st.bgOpacity : 75;
+        document.getElementById('w-bg-opacity').value = op;
+        document.getElementById('w-opacity-val').textContent = op + '%';
+        document.getElementById('w-col-span').value = String(st.colSpan || 1);
+        document.getElementById('w-min-height').value = String(st.minHeight || 190);
+        document.getElementById('w-radius').value = st.radius || '20px';
+      } else {
+        titleEl.textContent = dict.createWidgetTitle;
+        selectWidgetType('link');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeWidgetModal() {
+      document.getElementById('widget-modal').classList.add('hidden');
+    }
+
+    function selectWidgetType(type) {
+      activeWidgetType = type;
+      ['link', 'text', 'image', 'html'].forEach(t => {
+        const section = document.getElementById(`fields-${t}`);
+        if (section) section.classList.toggle('hidden', t !== type);
+      });
+      document.querySelectorAll('.wtype-btn').forEach(btn => {
+        const isSelected = btn.getAttribute('data-wtype') === type;
+        btn.classList.toggle('accent-border', isSelected);
+        btn.classList.toggle('bg-white/15', isSelected);
+      });
+    }
+
+    function resetWidgetStyleDefaults() {
+      document.getElementById('w-bg-color').value = '#141824';
+      document.getElementById('w-bg-color-hex').textContent = '#141824';
+      document.getElementById('w-text-color').value = '#f8fafc';
+      document.getElementById('w-text-color-hex').textContent = '#f8fafc';
+      document.getElementById('w-border-color').value = '#ffffff';
+      document.getElementById('w-use-accent-border').checked = false;
+      document.getElementById('w-bg-opacity').value = 75;
+      document.getElementById('w-opacity-val').textContent = '75%';
+      document.getElementById('w-col-span').value = '1';
+      document.getElementById('w-min-height').value = '190';
+      document.getElementById('w-radius').value = '20px';
+    }
+
+    function handleWidgetImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('w-img-url').value = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // 8.5 WIDGET LOGO HELPERS (SITE FAVICON, EMOJI, ANY IMAGE FILE)
+    // =========================================================================
+    function updateLogoPreview(val) {
+      const box = document.getElementById('w-logo-preview');
+      if (!box) return;
+      const clean = (val || '').trim();
+      if (!clean) {
+        box.innerHTML = '🔗';
+        return;
+      }
+      if (clean.startsWith('http') || clean.startsWith('data:')) {
+        box.innerHTML = `<img src="${escapeHtml(clean)}" alt="" class="w-full h-full object-contain p-1" onerror="this.parentElement.textContent='❓'" />`;
+      } else {
+        box.textContent = clean;
+      }
+    }
+
+    function pickEmojiLogo(emoji) {
+      document.getElementById('w-icon').value = emoji;
+      updateLogoPreview(emoji);
+    }
+
+    function clearWidgetLogo() {
+      document.getElementById('w-icon').value = '';
+      updateLogoPreview('');
+    }
+
+    function fetchSiteFavicon() {
+      const rawUrl = document.getElementById('w-url').value.trim();
+      if (!rawUrl) {
+        showToast((I18N[appState.language] || I18N.ru).toastInvalidUrl, true);
+        return;
+      }
+      try {
+        const normalized = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+        const domain = new URL(normalized).hostname;
+        const faviconUrl = `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(domain)}`;
+        document.getElementById('w-icon').value = faviconUrl;
+        updateLogoPreview(faviconUrl);
+      } catch (e) {
+        showToast((I18N[appState.language] || I18N.ru).toastInvalidUrl, true);
+      }
+    }
+
+    function autoFillFaviconIfEmpty() {
+      const iconInput = document.getElementById('w-icon');
+      const urlInput = document.getElementById('w-url');
+      if (iconInput && !iconInput.value.trim() && urlInput && urlInput.value.trim()) {
+        fetchSiteFavicon();
+      }
+    }
+
+    function handleWidgetLogoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        document.getElementById('w-icon').value = e.target.result;
+        updateLogoPreview(e.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // 8.6 ONE-CLICK BASIC WIDGET TEMPLATES (CLOCK, SEARCH, TIMER, NOTES, CAL)
+    // =========================================================================
+    function applyBasicWidgetTemplate(tplKey) {
+      if (tplKey === 'clock') {
+        selectWidgetType('html');
+        document.getElementById('w-title').value = 'Время и дата';
+        pickEmojiLogo('🕒');
+        document.getElementById('w-col-span').value = '2';
+        document.getElementById('w-min-height').value = '190';
+        document.getElementById('w-html').value = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#fff;font-family:Inter,sans-serif;text-align:center;">
+  <div id="wclk" style="font-size:2.6rem;font-weight:800;letter-spacing:-0.03em;">00:00:00</div>
+  <div id="wdt" style="font-size:0.9rem;opacity:0.75;margin-top:4px;text-transform:capitalize;"></div>
+</div>
+<script>
+  function tick(){
+    const d = new Date();
+    document.getElementById('wclk').textContent = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    document.getElementById('wdt').textContent = d.toLocaleDateString([], {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  }
+  tick(); setInterval(tick, 1000);
+<\/script>`;
+      } else if (tplKey === 'search') {
+        selectWidgetType('html');
+        document.getElementById('w-title').value = 'Поиск в интернете';
+        pickEmojiLogo('🔍');
+        document.getElementById('w-col-span').value = '2';
+        document.getElementById('w-min-height').value = '130';
+        document.getElementById('w-html').value = `<form action="https://www.google.com/search" method="get" target="_blank" style="display:flex;align-items:center;gap:8px;height:100%;padding:0 16px;box-sizing:border-box;">
+  <input type="text" name="q" placeholder="Введите поисковый запрос..." style="flex:1;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);background:rgba(0,0,0,0.35);color:#fff;font-size:14px;outline:none;" />
+  <button type="submit" style="padding:11px 16px;border-radius:12px;border:none;background:#6366f1;color:#fff;font-weight:600;cursor:pointer;">Поиск</button>
+</form>`;
+      } else if (tplKey === 'pomodoro') {
+        selectWidgetType('html');
+        document.getElementById('w-title').value = 'Фокус-таймер';
+        pickEmojiLogo('⏱️');
+        document.getElementById('w-col-span').value = '1';
+        document.getElementById('w-min-height').value = '190';
+        insertSampleHtml();
+      } else if (tplKey === 'notes') {
+        selectWidgetType('html');
+        document.getElementById('w-title').value = 'Быстрые заметки';
+        pickEmojiLogo('📋');
+        document.getElementById('w-col-span').value = '2';
+        document.getElementById('w-min-height').value = '190';
+        document.getElementById('w-html').value = `<textarea id="qnote" placeholder="Запишите сюда идеи или задачи..." style="width:100%;height:100%;box-sizing:border-box;padding:14px;background:transparent;border:none;color:#fff;font-family:Inter,sans-serif;font-size:14px;resize:none;outline:none;"></textarea>
+<script>
+  const ta = document.getElementById('qnote');
+  ta.value = localStorage.getItem('lobby_quick_note') || '';
+  ta.addEventListener('input', () => localStorage.setItem('lobby_quick_note', ta.value));
+<\/script>`;
+      } else if (tplKey === 'calendar') {
+        selectWidgetType('html');
+        document.getElementById('w-title').value = 'Календарь';
+        pickEmojiLogo('📅');
+        document.getElementById('w-col-span').value = '1';
+        document.getElementById('w-min-height').value = '190';
+        document.getElementById('w-html').value = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#fff;font-family:Inter,sans-serif;">
+  <div id="cm" style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.1em;color:#818cf8;font-weight:700;"></div>
+  <div id="cd" style="font-size:3rem;font-weight:800;line-height:1.1;margin:4px 0;"></div>
+  <div id="cw" style="font-size:0.8rem;opacity:0.75;text-transform:capitalize;"></div>
+</div>
+<script>
+  const n = new Date();
+  document.getElementById('cm').textContent = n.toLocaleDateString([], {month:'long'});
+  document.getElementById('cd').textContent = n.getDate();
+  document.getElementById('cw').textContent = n.toLocaleDateString([], {weekday:'long'});
+<\/script>`;
+      }
+    }
+
+    function insertSampleHtml() {
+      document.getElementById('w-html').value = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#fff;font-family:Inter,sans-serif;text-align:center;">
+  <div style="font-size:1.1rem;opacity:0.75;">Фокус-таймер</div>
+  <div id="tm" style="font-size:2.3rem;font-weight:800;margin:4px 0;">25:00</div>
+  <button onclick="startT()" style="background:#6366f1;color:#fff;border:none;padding:6px 14px;border-radius:10px;cursor:pointer;font-weight:600;">Старт</button>
+</div>
+<script>
+  let sec = 1500, intv = null;
+  function startT(){
+    if(intv) return;
+    intv = setInterval(()=>{
+      if(sec<=0){clearInterval(intv);return;}
+      sec--;
+      const m = String(Math.floor(sec/60)).padStart(2,'0');
+      const s = String(sec%60).padStart(2,'0');
+      document.getElementById('tm').textContent = m+':'+s;
+    },1000);
+  }
+<\/script>`;
+    }
+
+    function saveWidgetFromModal(event) {
+      event.preventDefault();
+      const id = document.getElementById('w-id').value;
+      const dict = I18N[appState.language] || I18N.ru;
+
+      if (activeWidgetType === 'link' && !document.getElementById('w-url').value.trim()) {
+        showToast(dict.toastInvalidUrl, true);
+        return;
+      }
+
+      const widgetData = {
+        id: id || 'w-' + Date.now(),
+        type: activeWidgetType,
+        title: document.getElementById('w-title').value.trim(),
+        url: document.getElementById('w-url').value.trim(),
+        icon: document.getElementById('w-icon').value.trim(),
+        subtitle: document.getElementById('w-subtitle').value.trim(),
+        text: document.getElementById('w-text').value,
+        textSize: document.getElementById('w-text-size').value,
+        textAlign: document.getElementById('w-text-align').value,
+        imgUrl: document.getElementById('w-img-url').value.trim(),
+        imgFit: document.getElementById('w-img-fit').value,
+        imgLink: document.getElementById('w-img-link').value.trim(),
+        html: document.getElementById('w-html').value,
+        style: {
+          bgColor: document.getElementById('w-bg-color').value,
+          textColor: document.getElementById('w-text-color').value,
+          borderColor: document.getElementById('w-border-color').value,
+          useAccentBorder: document.getElementById('w-use-accent-border').checked,
+          bgOpacity: Number(document.getElementById('w-bg-opacity').value),
+          colSpan: Number(document.getElementById('w-col-span').value),
+          minHeight: Number(document.getElementById('w-min-height').value),
+          radius: document.getElementById('w-radius').value
+        }
+      };
+
+      if (id) {
+        const idx = appState.widgets.findIndex(w => w.id === id);
+        if (idx !== -1) appState.widgets[idx] = widgetData;
+      } else {
+        appState.widgets.push(widgetData);
+      }
+
+      autoSave();
+      renderWidgets();
+      closeWidgetModal();
+    }
+
+    // =========================================================================
+    // 9. SETTINGS MODAL & UTILITIES
+    // =========================================================================
+    function openSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function showToast(message, isError = false) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-2xl border backdrop-blur-md transition-all duration-300 ${
+        isError
+          ? 'bg-rose-950/90 border-rose-500/40 text-rose-200'
+          : 'glass-panel accent-border text-white'
+      }`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(str) {
+      if (!str) return '';
+      return String(str).replace(/"/g, '&quot;');
+    }
+
+    // Close modals on Escape key
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeWidgetModal();
+        closeSettingsModal();
+      }
+    });
+
+    // =========================================================================
+    // 10. INITIALIZE APP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initTaskbarResizer();
+      initFreeCanvasInteractions();
+      applyAllSettings();
+      renderWidgets();
+    });
+  </script>
+</body>
+</html>
